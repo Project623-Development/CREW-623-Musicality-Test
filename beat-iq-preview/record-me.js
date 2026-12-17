@@ -15,7 +15,7 @@ let cameraLandscape=false;
 function landscapeMode(){return window.matchMedia?window.matchMedia('(orientation: landscape)').matches:window.innerWidth>window.innerHeight;}
 function cameraConstraints(wide,exact=false){return {facingMode:{[exact?'exact':'ideal']:$('cameraFacing').value},width:{ideal:wide?960:540},height:{ideal:wide?540:960},aspectRatio:{ideal:wide?16/9:9/16},resizeMode:{ideal:'none'},frameRate:{ideal:30,max:30}};}
 let recordSequence=0, playSequence=0, startingPlay=false, busy=false, cameraPending=false, hiddenPage=false, completedTake=false, timingSession=null, timingResult=null, timingFrame=0;
-const controls=['play','next','level','palette','tempo','beatVolume','lead','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound','cameraFacing'];
+const controls=['play','next','level','palette','tempo','beatVolume','lead','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound','cameraFacing','mirrorCamera'];
 function applyBeatVolume(){
   const percent=Math.max(20,Math.min(100,Number($('beatVolume').value)||100));
   $('beatVolValue').textContent=percent+'%';
@@ -43,11 +43,11 @@ function say(message){$('challengeStatus').textContent=message;}
 function readyCamera(){return !!cameraStream&&cameraStream.getVideoTracks().some(t=>t.readyState==='live');}
 function syncUI(){
   for(const id of controls) $(id).disabled=busy||startingPlay;
-  for(const id of ['play','next','level','palette','tempo','beatVolume','lead','motionOpt','cameraFacing']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
+  for(const id of ['play','next','level','palette','tempo','beatVolume','lead','motionOpt','cameraFacing','mirrorCamera']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
   const cameraLocked=busy||startingPlay||cameraPending||!!takeBlob||!!battle?.done||(!battle&&soloFinished);
   $('cameraSelf').disabled=cameraLocked;$('cameraOther').disabled=cameraLocked;$('cameraPreviewToggle').disabled=cameraLocked;
   $('cameraSelf').setAttribute('aria-pressed',String($('cameraFacing').value==='user'));$('cameraOther').setAttribute('aria-pressed',String($('cameraFacing').value==='environment'));
-  $('cameraPreviewToggle').textContent=readyCamera()?'Close preview':'Preview camera';
+  $('cameraPreviewToggle').textContent=readyCamera()?'Close preview':'Preview camera';$('cameraPreview').classList.toggle('mirror-camera',$('mirrorCamera').checked);
   $('play').textContent=brandOutro?'Adding score to video…':busy?'● Recording both eight-counts…':startingPlay||cameraPending?'Starting camera…':takeBlob?'Recording complete':'▶ Play & Record';
   $('finishTake').hidden=!busy||!!brandOutro;
   $('recBadge').hidden=!!brandOutro||!mediaRecorder||mediaRecorder.state!=='recording';
@@ -125,7 +125,7 @@ async function toggleCameraPreview(){
   if(readyCamera()){releaseCamera();syncUI();say('Camera preview closed. Press Play & Record when ready.');return;}
   if(await openCamera())say('Camera preview only — not recording. Frame the dancers, then press Play & Record.');
 }
-$('cameraSelf').onclick=()=>chooseCamera('user');$('cameraOther').onclick=()=>chooseCamera('environment');$('cameraPreviewToggle').onclick=toggleCameraPreview;
+$('cameraSelf').onclick=()=>chooseCamera('user');$('cameraOther').onclick=()=>chooseCamera('environment');$('cameraPreviewToggle').onclick=toggleCameraPreview;$('mirrorCamera').onchange=syncUI;
 function stopBranding(){
   if(outroTimer)clearTimeout(outroTimer);outroTimer=0;
   if(brandFrame)clearTimeout(brandFrame);brandFrame=0;
@@ -226,10 +226,15 @@ function fitCompositedPreview(canvas,cw,ch,frame){
   for(const prop of ['width','height','left','top'])canvas.style[prop]=placement[prop]+'px';
   canvas.style.clipPath='inset('+placement.clip.map(n=>n.toFixed(5)+'%').join(' ')+')';
 }
+function drawCameraImage(c,video,frame,mirror){
+  const {x,y,w,h}=frame;
+  if(!mirror){c.drawImage(video,x,y,w,h);return;}
+  c.save();c.translate(x+w,y);c.scale(-1,1);c.drawImage(video,0,0,w,h);c.restore();
+}
 function makeBrandedVideoTrack(){
   const video=$('cameraPreview'),logo=$('videoBrandLogo'),raw=cameraStream.getVideoTracks()[0];
   try{
-    const canvas=$('outroPreview'),cw=cameraLandscape?960:540,ch=cameraLandscape?540:960,footer=cameraLandscape?66:105,frameH=ch-footer;canvas.width=cw;canvas.height=ch;
+    const mirror=$('mirrorCamera').checked,canvas=$('outroPreview'),cw=cameraLandscape?960:540,ch=cameraLandscape?540:960,footer=cameraLandscape?66:105,frameH=ch-footer;canvas.width=cw;canvas.height=ch;
     if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
     const c=canvas.getContext('2d');if(!c)return raw;
     const draw=()=>{
@@ -241,7 +246,7 @@ function makeBrandedVideoTrack(){
         return;
       }
       c.fillStyle='#101010';c.fillRect(0,0,cw,ch);
-      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;c.drawImage(video,x,y,w,h);drawFootageWatermark(c,logo,{x,y,w,h});fitCompositedPreview(canvas,cw,ch,{x,y,w,h});}
+      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;drawCameraImage(c,video,{x,y,w,h},mirror);drawFootageWatermark(c,logo,{x,y,w,h});fitCompositedPreview(canvas,cw,ch,{x,y,w,h});}
       drawVideoBrand(c,logo,cw,ch,footer);
     };
     canvas.hidden=false;canvas.closest('.camera-frame').classList.add('compositing');
