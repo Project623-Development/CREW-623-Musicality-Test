@@ -35,7 +35,7 @@
 <section id="modeScreen" class="launch-screen" aria-labelledby="modeTitle" hidden>
 <h2 id="modeTitle" class="mode-title" tabindex="-1">Choose your game</h2>
 <button id="chooseSolo" type="button" class="mode-choice"><span class="mode-symbol" aria-hidden="true">1</span><span><strong>Solo</strong><small>Practice and level up at your own pace.</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
-<button id="chooseMulti" type="button" class="mode-choice" aria-expanded="false" aria-controls="multiSetup"><span class="mode-symbol" aria-hidden="true">2–5</span><span><strong>Multiplayer</strong><small>Dance battle · 10 rounds · highest total wins.</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
+<button id="chooseMulti" type="button" class="mode-choice" aria-expanded="false" aria-controls="multiSetup"><span class="mode-symbol" aria-hidden="true">2–5</span><span><strong>Multiplayer</strong><small>Dance battle · 10 rounds · fresh beats for every player.</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
 <div id="multiSetup" class="mode-settings" hidden><label for="playerCount">How many players?</label><select id="playerCount"><option value="1" hidden>Solo</option><option value="2" selected>2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5">5 players</option></select><label for="battleStyle">Sound style for everyone</label><select id="battleStyle"><option value="funky">Funky</option><option value="hard">Hard-Hitting</option><option value="soft">Smooth & Soft</option><option value="intricate">Intricate</option><option value="energy">High Energy</option><option value="surprise">Surprise Me</option></select><button id="startBattle" class="launch-primary">Start battle</button></div>
 <button type="button" class="launch-secondary guide-open">How to play <span aria-hidden="true">🔊</span></button>
 <button id="backWelcome" class="mode-back">Back to welcome</button>
@@ -53,9 +53,9 @@
 
 <details id="gameSettings" class="game-settings"><summary>Game settings</summary>
 <label>Difficulty / level <select id="level"><optgroup label="Beginner"><option value="1">Beginner · Level 1 · 2 accents</option><option value="2">Beginner · Level 2 · 4 accents</option></optgroup><optgroup label="Intermediate"><option value="3">Intermediate · Level 3 · 6 accents</option><option value="4">Intermediate · Level 4 · 8 accents</option></optgroup><optgroup label="Advanced"><option value="5">Advanced · Level 5 · Offbeats</option><option value="6">Advanced · Level 6 · Syncopation</option></optgroup><optgroup label="Super Awesome"><option value="7">Super Awesome · Level 7 · Layered sounds</option><option value="8">Super Awesome · Level 8 · Super Awesome rhythms</option></optgroup></select></label><p class="sub" id="levelGoal"></p><label>Sound style <select id="palette"><option value="funky">Funky</option><option value="hard">Hard-Hitting</option><option value="soft">Smooth & Soft</option><option value="intricate">Intricate</option><option value="energy">High Energy</option><option value="surprise">Surprise Me</option></select></label><p class="sub" id="styleGoal"></p><label>Tempo: <output id="bpm">90</output> BPM<input id="tempo" type="range" min="60" max="140" value="90"></label><label>Beat volume: <output id="beatVolValue">100%</output><input id="beatVolume" type="range" min="20" max="100" step="5" value="100"></label><p class="sub">Adjust your phone’s media volume if the beats still sound quiet.</p><label><input type="checkbox" id="lead" checked> 5–6–7–8 count-in before listening</label><label class="review-check"><input type="checkbox" id="motionOpt" checked> Motion-timing score (experimental)</label>
-<button id="next" type="button">New eight-count</button><p id="status" role="status"></p><small>Original synthesized sounds. Each round uses the same eight-count twice.</small>
+<button id="next" type="button">New eight-count</button><p id="status" role="status"></p><small>Original synthesized sounds. Each player's turn uses their own eight-count twice.</small>
 </details><p class="privacy">Recordings are temporary and stay on this device unless you choose to share them. Save any video you want to keep before leaving the round. No microphone, no public feed, no automatic posting. Follow the destination platform’s age rules. Younger players should have a parent or guardian share for them.</p>
-</section></section><footer><label for="theme">Color Theme <select id="theme"><option>Red</option><option>Orange</option><option>Yellow</option><option>Green</option><option>Blue</option><option>Indigo</option><option>Violet</option><option>Pink</option><option>Silver</option><option selected>Gold</option><option>Rose Gold</option><option>Platinum</option><option>White</option></select></label></footer><dialog id="playGuide" class="guide-dialog" aria-labelledby="guideTitle"><div class="guide-head"><h2 id="guideTitle">How to play</h2><button id="closeGuide" type="button" aria-label="Close instructions">×</button></div><ol class="guide-steps"><li><strong>Get ready.</strong> Press Play &amp; Record and allow camera access if asked.</li><li><strong>Listen.</strong> The camera is recording as you hear one eight-count.</li><li><strong>Move!</strong> After a 5–6–7–8 count-in, the same beat automatically repeats. Match it with your own moves. The camera stops when the repeat ends.</li><li><strong>Check your score.</strong> Review your estimated timing on the video, then try again or level up.</li></ol><p class="sub">Multiplayer: take turns matching the same beat. The highest total after ten rounds wins.</p><div class="guide-actions"><button id="replayGuide" class="launch-secondary">▶ Play voice</button><button id="stopGuide" class="launch-secondary" disabled>■ Stop voice</button></div><p id="guideStatus" class="guide-status" role="status"></p><button id="doneGuide" class="launch-primary">Got it!</button></dialog></main><script>const $=id=>document.getElementById(id);let ctx,beatOutput,pattern=[],nodes=[],timers=[],serial=0,noise,token=0;for(let i=1;i<=8;i++){let e=document.createElement('span');e.textContent=i;$('counts').append(e)}function highlight(i){[...$('counts').children].forEach((e,j)=>e.classList.toggle('on',j===i))}const styleProfiles={
+</section></section><footer><label for="theme">Color Theme <select id="theme"><option>Red</option><option>Orange</option><option>Yellow</option><option>Green</option><option>Blue</option><option>Indigo</option><option>Violet</option><option>Pink</option><option>Silver</option><option selected>Gold</option><option>Rose Gold</option><option>Platinum</option><option>White</option></select></label></footer><dialog id="playGuide" class="guide-dialog" aria-labelledby="guideTitle"><div class="guide-head"><h2 id="guideTitle">How to play</h2><button id="closeGuide" type="button" aria-label="Close instructions">×</button></div><ol class="guide-steps"><li><strong>Get ready.</strong> Press Play &amp; Record and allow camera access if asked.</li><li><strong>Listen.</strong> The camera is recording as you hear one eight-count.</li><li><strong>Move!</strong> After a 5–6–7–8 count-in, the same beat automatically repeats. Match it with your own moves. The camera stops when the repeat ends.</li><li><strong>Check your score.</strong> Review your estimated timing on the video, then try again or level up.</li></ol><p class="sub">Multiplayer: every player gets a different eight-count at the same difficulty. The highest total after ten rounds wins.</p><div class="guide-actions"><button id="replayGuide" class="launch-secondary">▶ Play voice</button><button id="stopGuide" class="launch-secondary" disabled>■ Stop voice</button></div><p id="guideStatus" class="guide-status" role="status"></p><button id="doneGuide" class="launch-primary">Got it!</button></dialog></main><script>const $=id=>document.getElementById(id);let ctx,beatOutput,pattern=[],nodes=[],timers=[],serial=0,noise,token=0;for(let i=1;i<=8;i++){let e=document.createElement('span');e.textContent=i;$('counts').append(e)}function highlight(i){[...$('counts').children].forEach((e,j)=>e.classList.toggle('on',j===i))}const styleProfiles={
 funky:{name:'Funky',description:'Groovy bass, playful percussion and bouncy keys.',voices:['bass','bass','clap','conga','cowbell','keys','rim','voxHey'],notes:[130.81,155.56,174.61,196,233.08]},
 hard:{name:'Hard-Hitting',description:'Heavy low end, punchy drums and sharp hits.',voices:['deepKick','deepKick','hardSnare','hardSnare','subStab','brass','snap'],notes:[98,110,130.81,146.83]},
 soft:{name:'Smooth & Soft',description:'Gentle piano-like tones, soft bells and light brushes.',voices:['softPiano','softPiano','softBell','softBell','softBrush','pluck'],notes:[130.81,164.81,196,220,261.63,329.63]},
@@ -64,27 +64,42 @@ energy:{name:'High Energy',description:'Bright stabs, crisp percussion and energ
 };
 const levelGoals=['2 accents on separate counts','4 accents on separate counts','6 accents on separate counts','8 accents, one on every count','8 counts with half-beat offbeats','8 counts with syncopation and rests','8 counts with layered instruments and subdivisions','8 counts with dense, unpredictable sixteenth-note accents'];
 const levelName=l=>['Beginner','Intermediate','Advanced','Super Awesome'][Math.floor((l-1)/2)];
-function generate(){
+// In multiplayer every turn gets a unique timing pattern with the same accent counts.
+function rhythmPositions(level,fair,shuffle,rotation=null){
+ const rotate=arr=>rotation===null?shuffle(arr):arr.slice(rotation%arr.length).concat(arr.slice(0,rotation%arr.length));
+ const counts=Array.from({length:8},(_,i)=>i);
+ if(level===4&&fair){
+   // Eight accents: one in each count, exactly two on half-beats for every player.
+   const shifted=new Set(rotate(counts.slice()).slice(0,2));
+   return counts.map(t=>t+(shifted.has(t)?.5:0));
+ }
+ if(level<=4)return rotate(counts).slice(0,level*2).sort((a,b)=>a-b);
+ const steps=level<=6?2:4;
+ const off=Array.from({length:8*steps},(_,i)=>i/steps).filter(x=>x%1!==0&&x<=7.5);
+ return [...rotate(counts).slice(0,level===5?6:level===6?5:6),...rotate(off).slice(0,level===5?4:level===6?7:level===7?8:12)].sort((a,b)=>a-b);
+}
+function generate(usedTimings=null){
  const old=JSON.stringify(pattern),level=Number($('level').value),style=$('palette').value;
  const choose=arr=>arr[Math.floor(Math.random()*arr.length)];
  const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
  const selectProfile=()=>style==='surprise'?choose(Object.values(styleProfiles)):(styleProfiles[style]||styleProfiles.funky);
+ let positions=[],key='',attempt=0;
  do{
-  pattern=[];let positions=[];
-  if(level<=4)positions=shuffle(Array.from({length:8},(_,i)=>i)).slice(0,level*2).sort((a,b)=>a-b);
-  else {
-   const steps=level<=6?2:4;
-   const off=Array.from({length:8*steps},(_,i)=>i/steps).filter(x=>x%1!==0&&x<=7.5);
-   const whole=shuffle(Array.from({length:8},(_,i)=>i));
-   positions=[...whole.slice(0,level===5?6:level===6?5:6),...shuffle(off).slice(0,level===5?4:level===6?7:level===7?8:12)].sort((a,b)=>a-b);
-  }
+   positions=rhythmPositions(level,!!usedTimings,shuffle,attempt<32?null:attempt-32);
+   key=positions.join(',');
+   attempt++;
+ }while(usedTimings?.has(key));
+ if(usedTimings)usedTimings.add(key);
+ let soundAttempts=0;
+ do{
+  pattern=[];
   positions.forEach((t,i)=>{
     const profile=selectProfile(),voice=choose(profile.voices),pitch=choose(profile.notes);
     pattern.push([t,voice,pitch]);
     if(level>=7&&i%3===0){const layer=selectProfile();pattern.push([t,choose(layer.voices.filter(v=>v!==voice)),choose(layer.notes)]);}
   });
- }while(JSON.stringify(pattern)===old);
- serial++;$('levelGoal').textContent=levelGoals[level-1];$('styleGoal').textContent=style==='surprise'?'A changing mix of all five sound styles. Replay keeps the same mix.':(styleProfiles[style]||styleProfiles.funky).description;
+ }while(!usedTimings&&JSON.stringify(pattern)===old&&++soundAttempts<8);
+ serial++;$('levelGoal').textContent=level===4&&usedTimings?'8 accents, one in each count including two half-beats':levelGoals[level-1];$('styleGoal').textContent=style==='surprise'?'A changing mix of all five sound styles. Replay keeps the same mix.':(styleProfiles[style]||styleProfiles.funky).description;
  $('status').textContent=levelName(level)+' · Level '+level+' · Pattern '+serial+' ready';
 }
 function styleNote(t,type,pitch){
