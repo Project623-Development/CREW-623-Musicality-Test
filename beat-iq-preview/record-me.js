@@ -43,7 +43,7 @@ function syncUI(){
   $('play').textContent=brandOutro?'Adding score to video…':busy?'● Recording both eight-counts…':startingPlay||cameraPending?'Starting camera…':takeBlob?'Recording complete':'▶ Play & Record';
   $('finishTake').hidden=!busy||!!brandOutro;
   $('recBadge').hidden=!!brandOutro||!mediaRecorder||mediaRecorder.state!=='recording';
-  $('takeActions').hidden=!takeBlob||busy;$('takePrivacy').textContent=battle?'Your multiplayer clip remains in the temporary game gallery when you continue. Save now or after the game.':'Save this video to your device before moving on. No cloud video storage.';$('saveTake').hidden=!takeBlob||busy;$('saveTake').textContent=battle?'Save current video now':'Save video before continuing';
+  $('takeActions').hidden=!takeBlob||busy;$('takePrivacy').textContent='Completed recordings stay in your temporary game gallery. After the game ends, scroll down to select and save your favorites.';$('saveTake').hidden=true;$('shareTake').hidden=true;$('shareEligibility').closest('label').hidden=true;$('copyCaption').hidden=true;
   $('shareTake').disabled=busy||!takeBlob||!$('shareEligibility').value;$('videoGallery').inert=busy||startingPlay||cameraPending;if(busy||startingPlay||cameraPending)$('galleryPreview').pause();
   const level=Number($('level').value);
   $('soloLevel').hidden=!!battle;$('soloPassHint').hidden=!!battle;$('soloLevel').textContent='Level '+level+' / '+SOLO_MAX+' · '+soloTier(level);
@@ -51,7 +51,7 @@ function syncUI(){
   $('advanceLevel').textContent=soloPassed()?(level>=SOLO_MAX?'See achievement':'Next challenge →'):'Try this level again';
   $('nextRound').hidden=true;$('nextRound').disabled=true;
   $('finishSolo').hidden=!!battle||soloFinished||!soloAttempted;$('finishSolo').disabled=busy||startingPlay||cameraPending;
-  $('soloResult').hidden=!!battle||!soloFinished;
+  $('soloResult').hidden=!!battle||!soloFinished;$('recordChallenge').hidden=!!battle?.done||(!battle&&soloFinished);$('videoGallery').hidden=!galleryReady();
   $('redoTake').hidden=!battle&&completedTake;$('discardTake').hidden=!battle&&completedTake;
   if(!battle){$('level').disabled=true;$('next').disabled=true;$('tempo').disabled=true;$('motionOpt').disabled=true;if(soloFinished){$('play').disabled=true;$('play').textContent='Solo complete';$('redoTake').disabled=true;$('discardTake').disabled=true;}}
   updateBattleControls();
@@ -303,7 +303,7 @@ function showTiming(){
 }
 function completeChallenge(){
   completedTake=true;finishTiming();stopGeneratedAudio();
-  const liveMessage='Great work! Recording stopped automatically. Review your video and score.';
+  const liveMessage='Great work! Recording stopped automatically. Review your score. Save your videos after the game.';
   if(!brandedTrack||!brandCanvas||!brandDraw||mediaRecorder?.state!=='recording'){
     finishRecording(liveMessage);return;
   }
@@ -317,7 +317,7 @@ function completeChallenge(){
     releaseCamera();brandDraw();syncUI();say('Great work! Adding your score reveal to the video…');
     outroTimer=setTimeout(()=>{
       outroTimer=0;takeScoreEmbedded=true;
-      finishRecording('Your video is ready with the score reveal. Review it and save it to your device.');
+      finishRecording('Your video is ready with the score reveal. Review your score. Save your videos after the game.');
     },SCORE_REVEAL_MS);
   }catch(e){
     brandOutro=null;takeScoreEmbedded=false;finishRecording(liveMessage);
@@ -419,7 +419,7 @@ async function beginRecording(){
       const type=chunks[0]?.type||recorder.mimeType||mime||'video/webm';
       if(chunks.length&&run===recordSequence){
         takeBlob=new Blob(chunks,{type});takeUrl=URL.createObjectURL(takeBlob);
-        $('takePreview').src=takeUrl;releaseCamera();if(!battle&&completedTake){soloAttempted=Math.max(soloAttempted,Number($('level').value));if(soloPassed())soloCompleted=Math.max(soloCompleted,Number($('level').value));}
+        $('takePreview').src=takeUrl;releaseCamera();if(!battle&&completedTake){soloAttempted=Math.max(soloAttempted,Number($('level').value));if(soloPassed())soloCompleted=Math.max(soloCompleted,Number($('level').value));archiveSoloTake();}
         say(recorder.finalMessage||finalMessage);showTiming();
       }else if(run===recordSequence){releaseCamera();say('No video was captured. Please try again.');}
       if(mediaRecorder===recorder){stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();}
@@ -445,6 +445,8 @@ function finishRecording(message){
 }
 // Session-only clip gallery. No upload, database, or persistent browser storage.
 let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null;
+function galleryReady(){return battle?!!battle.done:soloFinished;}
+function galleryClipTitle(clip){return clip.solo?'Level '+clip.level+' · Attempt '+clip.attempt:clip.label+' · Round '+clip.round;}
 function clearGalleryPreview(){
   const video=$('galleryPreview');video.pause();video.removeAttribute('src');video.load();video.hidden=true;
   $('galleryPreviewLabel').hidden=true;
@@ -459,22 +461,29 @@ function updateGallerySelection(){
 }
 function renderGallery(){
   const list=$('galleryList');list.replaceChildren();
-  $('videoGallery').hidden=!battle;
-  $('galleryIntro').textContent=battle?.done?'Champion revealed! Scroll below to save your favorites. Unsaved videos disappear when you leave or reload.':'Completed turns appear below. Save any clip now or after the champion reveal.';
+  $('videoGallery').hidden=!galleryReady();
+  $('galleryIntro').textContent=battle?'Champion revealed! Choose your favorite recordings to save.':'Your solo challenge recordings are ready! Choose your favorite attempts to save.';
+  if(!galleryReady()){updateGallerySelection();return;}
   $('galleryCount').textContent=galleryClips.length+' video'+(galleryClips.length===1?'':'s')+' available';
-  if(!galleryClips.length){const p=document.createElement('p');p.className='sub';p.textContent='Your completed multiplayer videos will appear here.';list.append(p);}
+  if(!galleryClips.length){const p=document.createElement('p');p.className='sub';p.textContent='No completed challenge recordings are available.';list.append(p);}
   for(const clip of galleryClips){
     const card=document.createElement('article');card.className='gallery-card';
     const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=gallerySelected.has(clip.id);check.onchange=()=>{if(check.checked)gallerySelected.add(clip.id);else gallerySelected.delete(clip.id);updateGallerySelection();};
-    const name=document.createElement('span');name.textContent=clip.label+' · Round '+clip.round;label.append(check,name);card.append(label);
-    const detail=document.createElement('p');detail.className='sub';detail.textContent=(Number.isFinite(clip.score)?'Score: '+clip.score+'%':'No timing score')+(battle?.done&&clip.round>battle.completedRounds?' · Unfinished round, not counted':clip.embedded?' · Score in video':'')+(clip.logo?' · Official logo':' · Logo unavailable');card.append(detail);
+    const name=document.createElement('span');name.textContent=galleryClipTitle(clip);label.append(check,name);card.append(label);
+    const detail=document.createElement('p');detail.className='sub';detail.textContent=(Number.isFinite(clip.score)?'Score: '+clip.score+'%':'No timing score')+(clip.solo?(clip.score>=SOLO_PASS?' · Level cleared':' · Practice attempt'):'')+(battle?.done&&clip.round>battle.completedRounds?' · Unfinished round, not counted':clip.embedded?' · Score in video':'')+(clip.logo?' · Official logo':' · Logo unavailable');card.append(detail);
     const actions=document.createElement('div');actions.className='gallery-actions';
-    for(const [word,action,cls] of [['Preview',()=>previewGalleryClip(clip),''],['Save',()=>saveGalleryClip(clip),'save-clip'],['Remove',()=>removeGalleryClip(clip),'']]){
-      const btn=document.createElement('button');btn.type='button';btn.textContent=word;btn.className=cls;btn.onclick=action;actions.append(btn);
+    for(const [word,action,cls] of [['Preview',()=>previewGalleryClip(clip),''],['Save',()=>saveGalleryClip(clip),'save-clip'],['Share',()=>shareGalleryClip(clip),''],['Remove',()=>removeGalleryClip(clip),'']]){
+      const btn=document.createElement('button');btn.type='button';btn.textContent=word;btn.className=cls;btn.onclick=action;if(word==='Share')btn.disabled=!$('galleryShareEligibility').value;actions.append(btn);
     }
     card.append(actions);list.append(card);
   }
   updateGallerySelection();
+}
+function archiveSoloTake(){
+  if(battle||!takeBlob||!completedTake||galleryClips.some(c=>c.blob===takeBlob))return;
+  const level=Number($('level').value),attempt=1+galleryClips.filter(c=>c.solo&&c.level===level).length;
+  galleryClips.push({id:++gallerySequence,solo:true,level,attempt,score:timingResult?.percent,embedded:takeScoreEmbedded,logo:takeLogoEmbedded,blob:takeBlob});
+  renderGallery();
 }
 function archiveBattleTake(){
   if(!battle||!takeBlob||galleryClips.some(c=>c.blob===takeBlob))return;
@@ -482,21 +491,29 @@ function archiveBattleTake(){
   renderGallery();
 }
 function previewGalleryClip(clip){
-  clearGalleryPreview();const video=$('galleryPreview');galleryPreviewUrl=URL.createObjectURL(clip.blob);video.src=galleryPreviewUrl;video.hidden=false;
-  $('galleryPreviewLabel').textContent=clip.label+' · Round '+clip.round;$('galleryPreviewLabel').hidden=false;video.scrollIntoView({block:'center'});
+  if(!galleryReady())return;clearGalleryPreview();const video=$('galleryPreview');galleryPreviewUrl=URL.createObjectURL(clip.blob);video.src=galleryPreviewUrl;video.hidden=false;
+  $('galleryPreviewLabel').textContent=galleryClipTitle(clip);$('galleryPreviewLabel').hidden=false;video.scrollIntoView({block:'center'});
 }
+function galleryFilename(clip){const ext=clip.blob.type.includes('mp4')?'mp4':'webm';return 'BEAT-IQ-623-'+(clip.solo?'Level-'+clip.level+'-Attempt-'+clip.attempt:clip.label.replaceAll(' ','-')+'-Round-'+clip.round)+'.'+ext;}
 function saveGalleryClip(clip){
+  if(!galleryReady())return;
   const ext=clip.blob.type.includes('mp4')?'mp4':'webm',url=URL.createObjectURL(clip.blob),a=document.createElement('a');
-  a.href=url;a.download='BEAT-IQ-623-'+clip.label.replaceAll(' ','-')+'-Round-'+clip.round+'.'+ext;
+  a.href=url;a.download=galleryFilename(clip);
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  gallerySelected.delete(clip.id);renderGallery();$('galleryStatus').textContent='Download requested for '+clip.label+', round '+clip.round+'. Check your device downloads.';
+  gallerySelected.delete(clip.id);renderGallery();$('galleryStatus').textContent='Download requested for '+galleryClipTitle(clip)+'. Check your device downloads.';
 }
+async function shareGalleryClip(clip){
+  if(!galleryReady()||!$('galleryShareEligibility').value)return;
+  const file=new File([clip.blob],galleryFilename(clip),{type:clip.blob.type});const data={files:[file],title:'BEAT IQ 623',text:challengeCaption};
+  if(navigator.share&&navigator.canShare?.({files:[file]})){try{await navigator.share(data)}catch(e){if(e.name!=='AbortError')$('galleryStatus').textContent='Share unavailable. Save the video and share it from your device.';}}else $('galleryStatus').textContent='Save the video and share it from your device.';
+}
+$('galleryShareEligibility').onchange=renderGallery;
 function removeGalleryClip(clip){
   if(!window.confirm('Remove this temporary video from the gallery? Save a copy first if you want to keep it.'))return;
   clearGalleryPreview();galleryClips=galleryClips.filter(c=>c.id!==clip.id);gallerySelected.delete(clip.id);renderGallery();
 }
 function clearGallery(){
-  clearGalleryPreview();galleryClips=[];gallerySelected.clear();$('galleryStatus').textContent='';renderGallery();
+  clearGalleryPreview();galleryClips=[];gallerySelected.clear();gallerySequence=0;$('galleryShareEligibility').value='';$('galleryStatus').textContent='';renderGallery();
 }
 $('gallerySelectAll').onclick=()=>{if(gallerySelected.size===galleryClips.length)gallerySelected.clear();else galleryClips.forEach(c=>gallerySelected.add(c.id));renderGallery();};
 $('gallerySaveSelected').onclick=()=>{const clip=galleryClips.find(c=>gallerySelected.has(c.id));if(clip)saveGalleryClip(clip);};
@@ -506,13 +523,13 @@ function takeFile(){
   return new File([takeBlob],'BEAT-IQ-623-'+Date.now()+'.'+ext,{type:takeBlob.type});
 }
 function saveVideo(){
-  if(!takeBlob)return;
+  if(!takeBlob||!galleryReady())return;
   const file=takeFile(),a=document.createElement('a');
   a.href=takeUrl;a.download=file.name;document.body.append(a);a.click();a.remove();
   say('Video download requested. Check your device downloads.');
 }
 async function shareVideo(){
-  if(!takeBlob||!$('shareEligibility').value)return;
+  if(!takeBlob||!galleryReady()||!$('shareEligibility').value)return;
   const file=takeFile(),data={files:[file],title:'BEAT IQ 623',text:challengeCaption};
   if(navigator.share&&navigator.canShare?.({files:[file]})){
     try{await navigator.share(data);say('Share sheet closed.');}catch(e){if(e.name!=='AbortError')say('Sharing unavailable. Save the video and share manually with permission.');}
@@ -546,7 +563,7 @@ function drawSoloAchievement(){
  c.fillStyle='#f1cf72';c.font='700 39px system-ui';c.fillText('#BeatIQ623  #BeatIQChallenge',540,1160,950);
  c.font='500 27px system-ui';c.fillText('Hear it. Feel it. Move it.',540,1225);
 }
-function finishSolo(){if(battle||busy||startingPlay||cameraPending||!soloAttempted||soloFinished)return;soloFinished=true;stop();releaseCamera();$('soloCongratulations').textContent=soloCompleted?'Congratulations! You cleared Level '+soloCompleted+'!':'Great effort! You reached Level '+soloAttempted+'. Keep practicing!';drawSoloAchievement();syncUI();say('Amazing work! Save your video and share your achievement.');$('soloResult').scrollIntoView({block:'start'});}
+function finishSolo(){if(battle||busy||startingPlay||cameraPending||!soloAttempted||soloFinished)return;archiveSoloTake();soloFinished=true;stop();releaseCamera();clearTake();$('soloCongratulations').textContent=soloCompleted?'Congratulations! You cleared Level '+soloCompleted+'!':'Great effort! You reached Level '+soloAttempted+'. Keep practicing!';drawSoloAchievement();syncUI();renderGallery();say('Amazing work! Scroll below your achievement to save your videos before you leave.');$('soloResult').scrollIntoView({block:'start'});if(galleryClips.length&&ctx&&beatOutput){const reminderToken=token;ctx.resume().then(()=>{if(!soloFinished||token!==reminderToken)return;const reminder=loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder);speakVoiceClip(ctx.currentTime+.1,reminder);}).catch(()=>{});}}
 function achievementFile(){return new Promise(resolve=>$('achievementCard').toBlob(blob=>resolve(blob?new File([blob],'BEAT-IQ-623-Level-'+(soloCompleted||soloAttempted)+'.png',{type:'image/png'}):null),'image/png'));}
 $('finishSolo').onclick=finishSolo;
 $('saveAchievement').onclick=async()=>{const file=await achievementFile();if(!file)return;const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);};
@@ -614,7 +631,7 @@ function updateBattleControls(){
 function startBattle(){
   const {players,teamSize}=battleSetup($('playerCount').value);
   if(busy||battle||takeBlob||!Number.isInteger(players)||players<1||players>6)return;
-  if(players===1){soloCompleted=0;soloAttempted=0;soloFinished=false;$('motionOpt').checked=true;stop();setSoloLevel(1);$('achievementEligibility').value='';$('shareAchievement').disabled=true;say('Solo Level 1. Press Play & Record to start your four-beat challenge.');return;}
+  if(players===1){soloCompleted=0;soloAttempted=0;soloFinished=false;clearGallery();$('motionOpt').checked=true;stop();setSoloLevel(1);$('achievementEligibility').value='';$('shareAchievement').disabled=true;say('Solo Level 1. Press Play & Record to start your four-beat challenge.');return;}
   clearGallery();stop();battle={players,teamSize,round:1,turn:0,totals:Array(players).fill(0),completedTotals:Array(players).fill(0),completedRounds:0,done:false,usedTimings:new Set(),previousLevel:$('level').value,previousStyle:$('palette').value};
   $('level').value='1';$('tempo').value='90';$('bpm').value='90';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate(battle.usedTimings);syncUI();renderGallery();
   say(competitorLabel(0)+', press Play & Record! '+(teamSize?'Fit your whole group in the camera. Dance together.':'Every player gets a fresh eight-count at the same difficulty.'));
@@ -671,7 +688,7 @@ const guideSegments=[
  'The camera stops after the second eight count, then you will see your score reveal.',
  'Check your estimated timing score. Score eighty-five percent or higher to unlock the next solo level. If you score lower, keep practicing at the same level. Finish whenever you like to see your achievement, or go all the way to level fifty.',
  'In multiplayer, each player or team gets different beats at the same difficulty. In teams, dance together for one group timing score. The highest total after ten rounds wins.',
- 'Have fun! Let’s smash those beats!'
+ 'When your game is finished, scroll down to save your favorite videos before you leave. Have fun! Let’s smash those beats!'
 ];
 function showAppScreen(screen){
   appScreen=screen;document.body.classList.toggle('game-active',screen==='game');
@@ -685,8 +702,8 @@ function returnToModes(){
   if(busy||cameraPending||startingPlay)return;
   if(battle){endBattle();if(battle)return;}
   else{
-    if(takeBlob&&!window.confirm('Leave this game and discard the unsaved video?'))return;
-    clearTake();releaseCamera();stop();syncUI();
+    if((galleryClips.length||takeBlob)&&!window.confirm('Leave this game? Unsaved videos will disappear permanently. Save any you want to keep after finishing the game.'))return;
+    soloFinished=false;soloAttempted=0;soloCompleted=0;clearGallery();clearTake();releaseCamera();stop();syncUI();
   }
   showAppScreen('mode');
 }
