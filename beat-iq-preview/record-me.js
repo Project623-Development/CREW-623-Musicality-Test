@@ -106,7 +106,7 @@ function stopBranding(){
   if(outroTimer)clearTimeout(outroTimer);outroTimer=0;
   if(brandFrame)clearTimeout(brandFrame);brandFrame=0;
   if(brandedTrack)brandedTrack.stop();brandedTrack=null;
-  brandCanvas=null;brandDraw=null;brandOutro=null;$('outroPreview').hidden=true;$('outroPreview').closest('.camera-frame').classList.remove('compositing');
+  brandCanvas=null;brandDraw=null;brandOutro=null;const preview=$('outroPreview');preview.hidden=true;preview.closest('.camera-frame').classList.remove('compositing');delete preview.dataset.previewFit;for(const prop of ['width','height','left','top','clipPath'])preview.style[prop]='';
 }
 function expressiveCheer(p){
   const names={'YOU SMASHED IT!':'You smashed it!','GREAT JOB!':'Great job!','GREAT EFFORT!':'Great effort!','NICE EFFORT!':'Nice effort!'};
@@ -188,6 +188,20 @@ function drawFootageWatermark(c,logo,frame){
   }
   c.restore();
 }
+// Fit the actual camera pixels in the live preview, without changing the exported canvas.
+function previewPlacement(cw,ch,frame,vw,vh){
+  if(!frame||!frame.w||!frame.h||!vw||!vh)return null;
+  const scale=Math.min(vw/frame.w,vh/frame.h);
+  return {width:cw*scale,height:ch*scale,left:(vw-frame.w*scale)/2-frame.x*scale,top:(vh-frame.h*scale)/2-frame.y*scale,clip:[frame.y/ch*100,(cw-frame.x-frame.w)/cw*100,(ch-frame.y-frame.h)/ch*100,frame.x/cw*100].map(n=>Math.max(0,n))};
+}
+function fitCompositedPreview(canvas,cw,ch,frame){
+  const parent=canvas.closest('.camera-frame');
+  const placement=previewPlacement(cw,ch,frame,parent.clientWidth,parent.clientHeight);
+  if(!placement)return;
+  const key=JSON.stringify(placement);if(canvas.dataset.previewFit===key)return;canvas.dataset.previewFit=key;
+  for(const prop of ['width','height','left','top'])canvas.style[prop]=placement[prop]+'px';
+  canvas.style.clipPath='inset('+placement.clip.map(n=>n.toFixed(5)+'%').join(' ')+')';
+}
 function makeBrandedVideoTrack(){
   const video=$('cameraPreview'),logo=$('videoBrandLogo'),raw=cameraStream.getVideoTracks()[0];
   try{
@@ -198,11 +212,12 @@ function makeBrandedVideoTrack(){
       if(brandOutro){
         c.drawImage(brandOutro.frozen,0,0,cw,ch);
         drawScoreForFrame(c,brandOutro.presentation,performance.now()-brandOutro.started,cw,ch);
+        fitCompositedPreview(canvas,cw,ch,{x:0,y:0,w:cw,h:ch});
         brandOutro.frames++;
         return;
       }
       c.fillStyle='#101010';c.fillRect(0,0,cw,ch);
-      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;c.drawImage(video,x,y,w,h);drawFootageWatermark(c,logo,{x,y,w,h});}
+      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;c.drawImage(video,x,y,w,h);drawFootageWatermark(c,logo,{x,y,w,h});fitCompositedPreview(canvas,cw,ch,{x,y,w,h});}
       drawVideoBrand(c,logo,cw,ch,footer);
     };
     canvas.hidden=false;canvas.closest('.camera-frame').classList.add('compositing');
