@@ -482,7 +482,7 @@ function finishRecording(message){
   // If inactive already, the pending stop event owns the review state.
 }
 // Session-only clip gallery. No upload, database, or persistent browser storage.
-let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null,galleryCurrentId=null;
+let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null,galleryCurrentId=null,galleryZipBlob=null,galleryZipSignature='',galleryZipBuilding=false,galleryZipGeneration=0;
 function galleryReady(){return battle?!!battle.done:soloFinished;}
 function galleryClipTitle(clip){return clip.solo?'Level '+clip.level+' · Attempt '+clip.attempt:clip.label+' · Round '+clip.round;}
 function clearGalleryPreview(){
@@ -496,6 +496,8 @@ function updateGallerySelection(){
   $('gallerySaveSelected').textContent=count?'Save next selected ('+count+')':'Save next selected';
   $('gallerySelectAll').disabled=!galleryClips.length;
   $('gallerySelectAll').textContent=count===galleryClips.length&&count?'Clear selection':'Select all';
+  const signature=selectedGallerySignature();if(signature!==galleryZipSignature){galleryZipBlob=null;galleryZipSignature='';}
+  $('gallerySaveAllSelected').disabled=!count||galleryZipBuilding;$('gallerySaveAllSelected').textContent=galleryZipBuilding?'Preparing ZIP…':galleryZipBlob?'Download selected ZIP ('+count+')':'Save all selected ('+count+')';
 }
 function renderGallery(){
   const list=$('galleryList');list.replaceChildren();
@@ -537,7 +539,49 @@ function previewGalleryClip(clip){
   if(!galleryReady())return;clearGalleryPreview();const video=$('galleryPreview');galleryPreviewUrl=URL.createObjectURL(clip.blob);video.src=galleryPreviewUrl;video.hidden=false;
   $('galleryPreviewLabel').textContent=galleryClipTitle(clip);$('galleryPreviewLabel').hidden=false;video.scrollIntoView({block:'center'});
 }
+function selectedGallerySignature(){return galleryClips.filter(c=>gallerySelected.has(c.id)).map(c=>c.id).join(',');}
 function galleryFilename(clip){const ext=clip.blob.type.includes('mp4')?'mp4':'webm';return 'BEAT-IQ-623-'+(clip.solo?'Level-'+clip.level+'-Attempt-'+clip.attempt:clip.label.replaceAll(' ','-')+'-Round-'+clip.round)+'.'+ext;}
+// Build an uncompressed local ZIP. Videos remain separate original files within a single download.
+const zipCRCtable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let i=0;i<8;i++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);return c>>>0;});
+function zipCRC32(bytes){let crc=0xffffffff;for(let i=0;i<bytes.length;i++)crc=zipCRCtable[(crc^bytes[i])&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
+async function makeSelectedZip(clips,onProgress=()=>{}){
+ const encoder=new TextEncoder(),parts=[],central=[];let offset=0,centralSize=0;
+ if(!clips.length||clips.length>65535||clips.reduce((n,c)=>n+c.blob.size+512,0)>=0xffffffff)throw Error('Select a smaller batch of videos.');
+ const now=new Date(),date=((Math.max(1980,Math.min(2107,now.getFullYear()))-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(),time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+ for(let i=0;i<clips.length;i++){
+  const clip=clips[i],name=encoder.encode(galleryFilename(clip)),size=clip.blob.size,crc=zipCRC32(new Uint8Array(await clip.blob.arrayBuffer()));
+  const local=new Uint8Array(30+name.length),l=new DataView(local.buffer);
+  l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x800,true);l.setUint16(10,time,true);l.setUint16(12,date,true);l.setUint32(14,crc,true);l.setUint32(18,size,true);l.setUint32(22,size,true);l.setUint16(26,name.length,true);local.set(name,30);
+  parts.push(local,clip.blob);
+  const cd=new Uint8Array(46+name.length),d=new DataView(cd.buffer);
+  d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint16(12,time,true);d.setUint16(14,date,true);d.setUint32(16,crc,true);d.setUint32(20,size,true);d.setUint32(24,size,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);cd.set(name,46);central.push(cd);
+  offset+=local.length+size;centralSize+=cd.length;onProgress(i+1,clips.length);
+ }
+ if(offset+centralSize+22>=0xffffffff)throw Error('Select a smaller batch of videos.');
+ const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,clips.length,true);e.setUint16(10,clips.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+ return new Blob([...parts,...central,end],{type:'application/zip'});
+}
+function downloadSelectedZip(){
+ if(!galleryReady()||!galleryZipBlob||galleryZipSignature!==selectedGallerySignature())return;
+ const url=URL.createObjectURL(galleryZipBlob),a=document.createElement('a');a.href=url;a.download='BEAT-IQ-623-Selected-Videos.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ $('galleryStatus').textContent='ZIP download requested. Open Files > Downloads and tap the ZIP to extract your selected videos.';
+}
+async function saveAllSelected(){
+ if(!galleryReady()||galleryZipBuilding||!gallerySelected.size)return;
+ const signature=selectedGallerySignature();if(galleryZipBlob&&signature===galleryZipSignature){downloadSelectedZip();return;}
+ const selected=galleryClips.filter(c=>gallerySelected.has(c.id));if(!selected.length)return;
+ const generation=++galleryZipGeneration;galleryZipBuilding=true;updateGallerySelection();$('galleryStatus').textContent='Preparing '+selected.length+' selected recordings…';
+ try{
+  const blob=await makeSelectedZip(selected,(done,total)=>{if(generation!==galleryZipGeneration)throw Error('Game ended');$('galleryStatus').textContent='Preparing '+done+' of '+total+' recordings…';});
+  if(generation!==galleryZipGeneration||!galleryReady())return;
+  if(signature!==selectedGallerySignature()){$('galleryStatus').textContent='Selection changed. Tap Save all selected to prepare your new selection.';return;}
+  galleryZipBlob=blob;galleryZipSignature=signature;
+  if(navigator.userActivation?.isActive)downloadSelectedZip();
+  else $('galleryStatus').textContent='Your ZIP is ready. Tap Download selected ZIP to save it.';
+ }catch(e){if(generation===galleryZipGeneration)$('galleryStatus').textContent='Could not prepare all selected recordings. Try a smaller selection or save them individually.';}
+ finally{if(generation===galleryZipGeneration){galleryZipBuilding=false;updateGallerySelection();}}
+}
+$('gallerySaveAllSelected').onclick=saveAllSelected;
 function saveGalleryClip(clip){
   if(!galleryReady())return;
   const ext=clip.blob.type.includes('mp4')?'mp4':'webm',url=URL.createObjectURL(clip.blob),a=document.createElement('a');
@@ -558,7 +602,7 @@ function removeGalleryClip(clip){
   clearGalleryPreview();galleryClips=galleryClips.filter(c=>c.id!==clip.id);gallerySelected.delete(clip.id);renderGallery();
 }
 function clearGallery(){
-  clearGalleryPreview();galleryClips=[];gallerySelected.clear();gallerySequence=0;galleryCurrentId=null;$('galleryShareEligibility').value='';$('galleryStatus').textContent='';renderGallery();
+  clearGalleryPreview();galleryClips=[];gallerySelected.clear();gallerySequence=0;galleryCurrentId=null;galleryZipGeneration++;galleryZipBlob=null;galleryZipSignature='';galleryZipBuilding=false;$('galleryShareEligibility').value='';$('galleryStatus').textContent='';renderGallery();
 }
 $('gallerySelectAll').onclick=()=>{if(gallerySelected.size===galleryClips.length)gallerySelected.clear();else galleryClips.forEach(c=>gallerySelected.add(c.id));renderGallery();};
 $('gallerySaveSelected').onclick=()=>{const clip=galleryClips.find(c=>gallerySelected.has(c.id));if(clip){if(galleryCurrentId!==clip.id){clearGalleryPreview();galleryCurrentId=clip.id;}saveGalleryClip(clip);}};
