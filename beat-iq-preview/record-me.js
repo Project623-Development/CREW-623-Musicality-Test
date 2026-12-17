@@ -153,12 +153,33 @@ function drawVideoBrand(c,logo){
   c.fillStyle='#fff';c.font='bold 26px system-ui, sans-serif';c.fillText('#BeatIQChallenge',x,1241,720-x-24);
   c.restore();
 }
+// Keep the official mark inside the actual camera pixels, not only the portrait letterbox/footer.
+function drawFootageWatermark(c,logo,frame,elapsed){
+  if(!frame||frame.w<=0||frame.h<=0)return;
+  const size=Math.min(126,Math.min(frame.w,frame.h)*.25);
+  const points=[[.26,.32],[.73,.67],[.49,.48],[.28,.71],[.75,.30]];
+  const phase=Math.max(0,elapsed)/3200,step=Math.floor(phase),f=phase-step;
+  // Hold each placement for most of the interval; glide to the next one.
+  const blend=Math.max(0,Math.min(1,(f-.72)/.28)),smooth=blend*blend*(3-2*blend);
+  const a=points[step%points.length],b=points[(step+1)%points.length];
+  const u=a[0]+(b[0]-a[0])*smooth,v=a[1]+(b[1]-a[1])*smooth;
+  const x=frame.x+Math.max(4,Math.min(frame.w-size-4,u*frame.w-size/2));
+  const y=frame.y+Math.max(4,Math.min(frame.h-size-4,v*frame.h-size/2));
+  c.save();c.globalAlpha=.52;
+  if(logo?.complete&&logo.naturalWidth>0&&logo.naturalHeight>0){
+    c.drawImage(logo,x,y,size,size);takeLogoEmbedded=true;
+  }else{
+    c.textAlign='center';c.textBaseline='middle';c.font='bold '+Math.max(12,size*.19)+'px system-ui,sans-serif';c.lineWidth=3;c.strokeStyle='#101010';c.fillStyle='#f6d570';c.strokeText('BEAT IQ 623',x+size/2,y+size/2,size);c.fillText('BEAT IQ 623',x+size/2,y+size/2,size);
+  }
+  c.restore();
+}
 function makeBrandedVideoTrack(){
   const video=$('cameraPreview'),logo=$('videoBrandLogo'),raw=cameraStream.getVideoTracks()[0];
   try{
     const canvas=$('outroPreview');canvas.width=720;canvas.height=1280;
     if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
     const c=canvas.getContext('2d');if(!c)return raw;
+    const markStart=performance.now();
     const draw=()=>{
       if(brandOutro){
         c.drawImage(brandOutro.frozen,0,0,720,1280);
@@ -166,7 +187,7 @@ function makeBrandedVideoTrack(){
         return;
       }
       c.fillStyle='#101010';c.fillRect(0,0,720,1280);
-      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(720/video.videoWidth,1140/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;c.drawImage(video,(720-w)/2,(1140-h)/2,w,h);}
+      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(720/video.videoWidth,1140/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(720-w)/2,y=(1140-h)/2;c.drawImage(video,x,y,w,h);drawFootageWatermark(c,logo,{x,y,w,h},performance.now()-markStart);}
       drawVideoBrand(c,logo);
     };
     draw();const stream=canvas.captureStream(30);brandedTrack=stream.getVideoTracks()[0];
@@ -258,7 +279,7 @@ function showTiming(){
   if(completedTake){
     const saved=document.createElement('p');saved.textContent=takeScoreEmbedded?'Your saved video includes the branded score reveal at the end.':'Score is displayed in this preview. This device did not support adding the score reveal to the video file.';advice.append(saved);
   }
-  const branding=document.createElement('p');branding.textContent=takeLogoEmbedded?'Your saved video includes the official BEAT IQ 623 logo.':'Official logo unavailable in this recording on this device. The preview is not proof of an embedded logo.';advice.append(branding);
+  const branding=document.createElement('p');branding.textContent=takeLogoEmbedded?'Your saved video includes the official BEAT IQ 623 watermark inside the camera footage and branded footer.':'Official logo unavailable in this recording on this device. The preview is not proof of an embedded logo.';advice.append(branding);
   const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. '+(timingResult?.flow?'Sustained sounds use estimated motion coverage, not fluidity or creativity. ':'')+'Lighting, camera motion, movement size and device latency affect results.';advice.append(caveat);
   advice.hidden=false;
 }
