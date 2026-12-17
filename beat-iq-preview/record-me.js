@@ -173,17 +173,13 @@ function drawVideoBrand(c,logo,w=720,h=1280,footer=140){
   c.restore();
 }
 // Keep the official mark inside the actual camera pixels, not only the portrait letterbox/footer.
-function drawFootageWatermark(c,logo,frame,elapsed){
+function drawFootageWatermark(c,logo,frame){
   if(!frame||frame.w<=0||frame.h<=0)return;
   const size=Math.min(126,Math.min(frame.w,frame.h)*.25);
-  const points=[[.26,.32],[.73,.67],[.49,.48],[.28,.71],[.75,.30]];
-  const phase=Math.max(0,elapsed)/3200,step=Math.floor(phase),f=phase-step;
-  // Hold each placement for most of the interval; glide to the next one.
-  const blend=Math.max(0,Math.min(1,(f-.72)/.28)),smooth=blend*blend*(3-2*blend);
-  const a=points[step%points.length],b=points[(step+1)%points.length];
-  const u=a[0]+(b[0]-a[0])*smooth,v=a[1]+(b[1]-a[1])*smooth;
-  const x=frame.x+Math.max(4,Math.min(frame.w-size-4,u*frame.w-size/2));
-  const y=frame.y+Math.max(4,Math.min(frame.h-size-4,v*frame.h-size/2));
+  const margin=Math.min(Math.min(frame.w,frame.h)*.055,24);
+  // Fixed lower-right placement inside the actual camera image, not the surrounding letterbox.
+  const x=frame.x+frame.w-size-margin;
+  const y=frame.y+frame.h-size-margin;
   c.save();c.globalAlpha=.52;
   if(logo?.complete&&logo.naturalWidth>0&&logo.naturalHeight>0){
     c.drawImage(logo,x,y,size,size);takeLogoEmbedded=true;
@@ -198,7 +194,6 @@ function makeBrandedVideoTrack(){
     const canvas=$('outroPreview'),cw=cameraLandscape?960:540,ch=cameraLandscape?540:960,footer=cameraLandscape?66:105,frameH=ch-footer;canvas.width=cw;canvas.height=ch;
     if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
     const c=canvas.getContext('2d');if(!c)return raw;
-    const markStart=performance.now();
     const draw=()=>{
       if(brandOutro){
         c.drawImage(brandOutro.frozen,0,0,cw,ch);
@@ -207,7 +202,7 @@ function makeBrandedVideoTrack(){
         return;
       }
       c.fillStyle='#101010';c.fillRect(0,0,cw,ch);
-      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;c.drawImage(video,x,y,w,h);drawFootageWatermark(c,logo,{x,y,w,h},performance.now()-markStart);}
+      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;c.drawImage(video,x,y,w,h);drawFootageWatermark(c,logo,{x,y,w,h});}
       drawVideoBrand(c,logo,cw,ch,footer);
     };
     canvas.hidden=false;canvas.closest('.camera-frame').classList.add('compositing');
