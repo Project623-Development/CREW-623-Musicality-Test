@@ -420,7 +420,7 @@ function winnerIndices(b){const best=Math.max(...b.totals);return b.totals.flatM
 function playChampion(){
   if(!battle?.done||!ctx||!beatOutput)return;
   const result=battle, winners=winnerIndices(result);
-  const key='winner-'+(winners.length>1?'tie':(result.teamSize?'team-':'player-')+(winners[0]+1));
+  const key='coach-winner-'+(winners.length>1?'tie':result.teamSize?'team':'player');
   stop();const celebrationRun=token;
   ctx.resume().then(()=>{
     if(battle!==result||!battle.done||token!==celebrationRun)return;
@@ -432,7 +432,9 @@ function playChampion(){
       g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(.19,at+.018);g.gain.exponentialRampToValueAtTime(.001,at+(i===4?.42:.20));
       osc.connect(g);g.connect(beatOutput);osc.start(at);osc.stop(at+(i===4?.44:.22));nodes.push(osc);
     }
-    const clip=loadVoiceClip(key,12000,championVoiceData[key]);speakVoiceClip(start+.95,clip);
+    const clip=loadVoiceClip(key,12000,coachChampionVoiceData[key]);
+    const announceStart=start+.95;speakVoiceClip(announceStart,clip);
+    if(winners.length===1){const numberKey='coach-number-'+(winners[0]+1);const number=loadVoiceClip(numberKey,12000,coachChampionNumberData[numberKey]);speakVoiceClip(announceStart+clip.duration+.19,number);}
   }).catch(()=>say('Champion! Replay the celebration to hear the announcement.'));
 }
 function drawBattle(){
