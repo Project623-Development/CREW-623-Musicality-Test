@@ -30,7 +30,7 @@ function syncUI(){
   $('takeActions').hidden=!takeBlob||busy;
   $('shareTake').disabled=busy||!takeBlob||!$('shareEligibility').value;
   $('advanceLevel').disabled=busy||!takeBlob||!completedTake||Number($('level').value)>=8;
-  $('advanceLevel').textContent=Number($('level').value)>=8?'Master level reached!':'Next level';
+  $('advanceLevel').textContent=Number($('level').value)>=8?'Super Awesome level reached!':'Next level';
   $('nextRound').disabled=busy||!takeBlob;
   updateBattleControls();
   $('gamePanel').hidden=!battle;
@@ -279,6 +279,7 @@ function updateBattleControls(){
   const active=!!battle&&!battle.done,valid=completedTake&&Number.isFinite(timingResult?.percent);
   $('playerCount').disabled=busy||!!battle||!!takeBlob;
   $('startBattle').disabled=busy||!!battle||!!takeBlob;
+  $('battleStyle').disabled=busy||!!battle||!!takeBlob;
   $('endBattle').hidden=!battle;$('endBattle').disabled=busy;
   $('acceptBattle').hidden=!active;$('acceptBattle').disabled=!active||busy||!takeBlob||!valid;
   if(battle){
@@ -293,8 +294,8 @@ function startBattle(){
   const players=Number($('playerCount').value);
   if(busy||battle||takeBlob)return;
   if(players===1){say('Solo mode. Enable your camera to play your selected level.');return;}
-  stop();battle={players,round:1,turn:0,totals:Array(players).fill(0),done:false,previousLevel:$('level').value};
-  $('level').value='1';$('motionOpt').checked=true;generate();syncUI();
+  stop();battle={players,round:1,turn:0,totals:Array(players).fill(0),done:false,previousLevel:$('level').value,previousStyle:$('palette').value};
+  $('level').value='1';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate();syncUI();
   say('Player 1, get ready! The same beat will play for every player in this round.');
 }
 function acceptBattleScore(){
@@ -310,7 +311,7 @@ function acceptBattleScore(){
 function endBattle(){
   if(busy||!battle)return;
   if(!battle.done&&!window.confirm('End this game and clear the scores?'))return;
-  const prev=battle.previousLevel;battle=null;clearTake();releaseCamera();stop();$('level').value=prev;generate();syncUI();say('Game ended. Choose solo or start a new battle.');
+  const prev=battle.previousLevel,previousStyle=battle.previousStyle;battle=null;clearTake();releaseCamera();stop();$('level').value=prev;$('palette').value=previousStyle;generate();syncUI();say('Game ended. Choose solo or start a new battle.');
 }
 $('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
 const priorLevelChange=$('level').onchange;$('level').onchange=()=>{priorLevelChange();if(takeBlob)clearTake();try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}syncUI();};
@@ -375,7 +376,7 @@ function closeGuide(){
 $('enterGame').onclick=()=>showAppScreen('mode');
 $('backWelcome').onclick=()=>showAppScreen('welcome');
 $('chooseSolo').onclick=()=>{$('playerCount').value='1';startBattle();showAppScreen('game');};
-$('chooseMulti').onclick=()=>{const opened=!$('multiSetup').hidden;$('multiSetup').hidden=opened;$('chooseMulti').setAttribute('aria-expanded',String(!opened));if(!opened){if(Number($('playerCount').value)<2)$('playerCount').value='2';$('playerCount').focus();}};
+$('chooseMulti').onclick=()=>{const opened=!$('multiSetup').hidden;$('multiSetup').hidden=opened;$('chooseMulti').setAttribute('aria-expanded',String(!opened));if(!opened){if(Number($('playerCount').value)<2)$('playerCount').value='2';$('battleStyle').value=$('palette').value;$('playerCount').focus();}};
 $('startBattle').onclick=()=>{if(Number($('playerCount').value)<2)return;startBattle();if(battle)showAppScreen('game');};
 $('changeMode').onclick=returnToModes;$('endBattle').onclick=returnToModes;
 for(const button of document.querySelectorAll('.guide-open'))button.onclick=openGuide;
