@@ -33,6 +33,9 @@ function syncUI(){
   $('advanceLevel').textContent=Number($('level').value)>=8?'Master level reached!':'Next level';
   $('nextRound').disabled=busy||!takeBlob;
   updateBattleControls();
+  $('gamePanel').hidden=!battle;
+  $('changeMode').disabled=busy||cameraPending;
+  for(const button of document.querySelectorAll('.guide-open'))button.disabled=busy||cameraPending;
   $('cameraPreview').hidden=!readyCamera()||!!takeBlob;
   $('takePreview').hidden=!takeBlob;
   $('camPlaceholder').hidden=readyCamera()||!!takeBlob;
@@ -315,4 +318,72 @@ $('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
 $('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
 window.addEventListener('pagehide',()=>{hiddenPage=true;if(busy)finishRecording('Recording ended when you left the page.');recordSequence++;releaseCamera();clearTake();stopTiming();stopBranding();});
 window.addEventListener('pageshow',()=>{hiddenPage=false;syncUI();});
+
+// Game entry flow: no camera or narration starts automatically at launch.
+let appScreen='welcome',guideSpeech=null,guideTrigger=null;
+const guideWords='Ready to smash the beats? First, enable your camera and press Record Me. Listen carefully to the sounds for one eight count. When the exact same beat repeats, do your best to move and match every sound. After you finish, check your estimated timing score. Try again or move up a level. If you are playing multiplayer, take turns with the same beat. After ten rounds, the highest total score wins. Have fun!';
+function showAppScreen(screen){
+  appScreen=screen;
+  for(const id of ['welcome','mode','game']) $(id+'Screen').hidden=id!==screen;
+  if(screen==='mode'){$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');}
+  if(screen==='game')$('gameModeLabel').textContent=battle?'Multiplayer · '+battle.players+' players':'Solo';
+  const heading=screen==='welcome'?$('welcomeTitle'):screen==='mode'?$('modeTitle'):$('changeMode');
+  heading.focus({preventScroll:true});window.scrollTo(0,0);
+}
+function returnToModes(){
+  if(busy||cameraPending)return;
+  if(battle){endBattle();if(battle)return;}
+  else{
+    if(takeBlob&&!window.confirm('Leave this game and discard the unsaved video?'))return;
+    clearTake();releaseCamera();stop();syncUI();
+  }
+  showAppScreen('mode');
+}
+function stopGuideVoice(){
+  if('speechSynthesis' in window)window.speechSynthesis.cancel();
+  guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;
+}
+function speakGuide(){
+  stopGuideVoice();
+  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
+    $('guideStatus').textContent='Voice playback is not supported on this device. Read the steps above.';return;
+  }
+  try{
+    const u=new SpeechSynthesisUtterance(guideWords);guideSpeech=u;u.lang='en-US';u.rate=.95;u.pitch=1.05;
+    u.onend=()=>{if(guideSpeech!==u)return;guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;$('guideStatus').textContent='Ready to play!';};
+    u.onerror=()=>{if(guideSpeech!==u)return;guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;$('guideStatus').textContent='Voice unavailable. You can read the steps above.';};
+    $('stopGuide').disabled=false;$('replayGuide').disabled=true;$('guideStatus').textContent='Playing instructions…';
+    window.speechSynthesis.speak(u);
+  }catch(e){stopGuideVoice();$('guideStatus').textContent='Voice unavailable. Read the steps above.';}
+}
+function openGuide(event){
+  if(busy||cameraPending)return;
+  if(appScreen==='game')stop();
+  guideTrigger=event.currentTarget;
+  const dialog=$('playGuide');
+  if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}
+  else dialog.setAttribute('open','');
+  speakGuide();
+}
+function closeGuide(){
+  stopGuideVoice();$('guideStatus').textContent='';
+  const dialog=$('playGuide');
+  if(typeof dialog.close==='function'){if(dialog.open)dialog.close();}
+  else dialog.removeAttribute('open');
+  if(guideTrigger)guideTrigger.focus();
+}
+$('enterGame').onclick=()=>showAppScreen('mode');
+$('backWelcome').onclick=()=>showAppScreen('welcome');
+$('chooseSolo').onclick=()=>{$('playerCount').value='1';startBattle();showAppScreen('game');};
+$('chooseMulti').onclick=()=>{const opened=!$('multiSetup').hidden;$('multiSetup').hidden=opened;$('chooseMulti').setAttribute('aria-expanded',String(!opened));if(!opened){if(Number($('playerCount').value)<2)$('playerCount').value='2';$('playerCount').focus();}};
+$('startBattle').onclick=()=>{if(Number($('playerCount').value)<2)return;startBattle();if(battle)showAppScreen('game');};
+$('changeMode').onclick=returnToModes;$('endBattle').onclick=returnToModes;
+for(const button of document.querySelectorAll('.guide-open'))button.onclick=openGuide;
+$('replayGuide').onclick=speakGuide;
+$('stopGuide').onclick=()=>{stopGuideVoice();$('guideStatus').textContent='Voice stopped.';};
+$('closeGuide').onclick=closeGuide;$('doneGuide').onclick=closeGuide;
+$('playGuide').addEventListener('cancel',e=>{e.preventDefault();closeGuide();});
+$('playGuide').addEventListener('close',()=>{stopGuideVoice();$('guideStatus').textContent='';});
+window.addEventListener('pagehide',stopGuideVoice);
+
 syncUI();
