@@ -1,6 +1,8 @@
 /* BEAT IQ 623 — local-only Record Me challenge. */
 'use strict';
 let musicCapture, cameraStream, mediaRecorder, capturedStream, takeBlob, takeUrl, brandedTrack, brandFrame=0;
+let brandCanvas=null,brandDraw=null,brandOutro=null,outroTimer=0,takeScoreEmbedded=false;
+const SCORE_REVEAL_MS=2000;
 const challengeCaption='Hear it. Feel it. Move it. And excel in your musicality. #BeatIQ623 #BeatIQChallenge';
 let battle=null;
 let recordSequence=0, playSequence=0, startingPlay=false, busy=false, cameraPending=false, hiddenPage=false, completedTake=false, timingSession=null, timingResult=null, timingFrame=0;
@@ -22,9 +24,9 @@ function readyCamera(){return !!cameraStream&&cameraStream.getVideoTracks().some
 function syncUI(){
   for(const id of controls) $(id).disabled=busy||startingPlay;
   for(const id of ['play','next','level','palette','tempo','lead','motionOpt']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
-  $('play').textContent=busy?'● Recording both eight-counts…':startingPlay||cameraPending?'Starting camera…':takeBlob?'Recording complete':'▶ Play & Record';
-  $('finishTake').hidden=!busy;
-  $('recBadge').hidden=!mediaRecorder||mediaRecorder.state!=='recording';
+  $('play').textContent=brandOutro?'Adding score to video…':busy?'● Recording both eight-counts…':startingPlay||cameraPending?'Starting camera…':takeBlob?'Recording complete':'▶ Play & Record';
+  $('finishTake').hidden=!busy||!!brandOutro;
+  $('recBadge').hidden=!!brandOutro||!mediaRecorder||mediaRecorder.state!=='recording';
   $('takeActions').hidden=!takeBlob||busy;
   $('shareTake').disabled=busy||!takeBlob||!$('shareEligibility').value;
   $('advanceLevel').disabled=busy||!takeBlob||!completedTake||Number($('level').value)>=8;
@@ -36,16 +38,18 @@ function syncUI(){
   for(const button of document.querySelectorAll('.guide-open'))button.disabled=busy||cameraPending||startingPlay;
   $('cameraPreview').hidden=!readyCamera()||!!takeBlob;
   $('takePreview').hidden=!takeBlob;
-  $('camPlaceholder').hidden=readyCamera()||!!takeBlob;
+  $('camPlaceholder').hidden=readyCamera()||!!takeBlob||!!brandOutro;
+  $('outroPreview').hidden=!brandOutro;
 }
 function clearTake(){
   $('takePreview').pause();$('takePreview').removeAttribute('src');$('takePreview').load();
   if(takeUrl)URL.revokeObjectURL(takeUrl);
-  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;$('timingResults').hidden=true;$('shareEligibility').value='';
+  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;takeScoreEmbedded=false;$('timingResults').hidden=true;$('timingAdvice').hidden=true;$('shareEligibility').value='';
 }
 function releaseCamera(){
-  if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());
-  cameraStream=null;$('cameraPreview').srcObject=null;
+  const stream=cameraStream;cameraStream=null;
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  $('cameraPreview').srcObject=null;
 }
 async function openCamera(){
   if(cameraPending||busy||takeBlob)return false;
@@ -70,22 +74,58 @@ async function openCamera(){
   }catch(e){releaseCamera();say('Camera unavailable. Check permissions and press Play & Record to try again.');return false;}
   finally{cameraPending=false;syncUI();}
 }
-function stopBranding(){if(brandFrame)cancelAnimationFrame(brandFrame);brandFrame=0;if(brandedTrack)brandedTrack.stop();brandedTrack=null;}
+function stopBranding(){
+  if(outroTimer)clearTimeout(outroTimer);outroTimer=0;
+  if(brandFrame)cancelAnimationFrame(brandFrame);brandFrame=0;
+  if(brandedTrack)brandedTrack.stop();brandedTrack=null;
+  brandCanvas=null;brandDraw=null;brandOutro=null;$('outroPreview').hidden=true;
+}
+function drawScoreReveal(c,p,elapsed){
+  const high=p.level==='high',color=high?'#ffdb66':p.level==='mid'?'#ffe5a0':'#a8e9ff';
+  c.save();
+  c.fillStyle='rgba(9,9,15,.86)';c.fillRect(25,62,670,415);
+  if(high){
+    c.save();c.beginPath();c.rect(25,62,670,415);c.clip();
+    const phase=Math.min(1,elapsed/500);
+    for(let n=0;n<22;n++){
+      const a=n*Math.PI/11+phase*.12;
+      const cx=360,cy=258,inner=115,outer=420;
+      c.beginPath();c.moveTo(cx+Math.cos(a-.045)*inner,cy+Math.sin(a-.045)*inner);
+      c.lineTo(cx+Math.cos(a)*outer,cy+Math.sin(a)*outer);
+      c.lineTo(cx+Math.cos(a+.045)*inner,cy+Math.sin(a+.045)*inner);c.closePath();
+      c.fillStyle=n%3===0?'rgba(255,217,91,.28)':'rgba(255,191,40,.14)';c.fill();
+    }
+    c.restore();
+  }
+  c.strokeStyle=color;c.lineWidth=5;c.strokeRect(25,62,670,415);
+  c.textAlign='center';c.fillStyle='#fff';c.font='900 45px system-ui';c.fillText(p.cheer,360,137,615);
+  c.fillStyle=color;c.font='italic 1000 128px system-ui';c.fillText(p.number||'—',360,276,615);
+  c.fillStyle='#fff';c.font='700 29px system-ui';c.fillText(p.number?'ESTIMATED TIMING':'TIMING FEEDBACK',360,323,610);
+  c.fillStyle='#ececec';c.font='600 27px system-ui';c.fillText(p.detail,360,365,615);
+  c.fillStyle=color;c.font='700 30px system-ui';c.fillText(p.shortTip,360,427,610);
+  c.restore();
+}
 function makeBrandedVideoTrack(){
   const video=$('cameraPreview'),raw=cameraStream.getVideoTracks()[0];
   try{
-    const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+    const canvas=$('outroPreview');canvas.width=720;canvas.height=1280;
     if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
     const c=canvas.getContext('2d');if(!c)return raw;
     const draw=()=>{
+      if(brandOutro){
+        c.drawImage(brandOutro.frozen,0,0,720,1280);
+        drawScoreReveal(c,brandOutro.presentation,performance.now()-brandOutro.started);
+        return;
+      }
       c.fillStyle='#101010';c.fillRect(0,0,720,1280);
       if(video.readyState>=2&&video.videoWidth){const scale=Math.min(720/video.videoWidth,1280/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;c.drawImage(video,(720-w)/2,(1280-h)/2,w,h);}
       c.fillStyle='rgba(0,0,0,.78)';c.fillRect(0,1140,720,140);
-      c.fillStyle='#dfb84e';c.font='bold 46px system-ui';c.fillText('BEAT IQ 623',32,1200);
+      c.fillStyle='#dfb84e';c.font='bold 46px system-ui';c.textAlign='left';c.fillText('BEAT IQ 623',32,1200);
       c.fillStyle='white';c.font='bold 27px system-ui';c.fillText('#BeatIQChallenge',32,1243);
     };
     draw();const stream=canvas.captureStream(30);brandedTrack=stream.getVideoTracks()[0];
     if(!brandedTrack)return raw;
+    brandCanvas=canvas;brandDraw=draw;
     const loop=()=>{if(!brandedTrack)return;draw();brandFrame=requestAnimationFrame(loop);};brandFrame=requestAnimationFrame(loop);
     return brandedTrack;
   }catch(e){stopBranding();return raw;}
@@ -147,32 +187,59 @@ function finishTiming(){
   if(timingSession)timingResult=matchMotion(timingSession.samples,timingSession.targets,timingSession.beat);
   timingSession=null;
 }
+function scorePresentation(){
+  if(!completedTake)return {level:'practice',cheer:'GREAT EFFORT!',number:'',detail:'Take stopped early',shortTip:'Give it another go!',tip:'Finish the full eight-count to get feedback. Try again when you’re ready.'};
+  if(!timingResult||!Number.isFinite(timingResult.percent))return {level:'practice',cheer:'NICE EFFORT!',number:'',detail:'Score unavailable',shortTip:'Keep moving. You’ve got this!',tip:timingResult?.reason||'Motion timing was turned off or could not be measured. Watch your video and try again.'};
+  const score=timingResult.percent;
+  return {level:score>=85?'high':score>=60?'mid':'practice',cheer:score>=85?'YOU SMASHED IT!':score>=60?'GREAT JOB!':'GREAT EFFORT!',number:score+'%',detail:timingResult.matched+' of '+timingResult.total+' accents matched',shortTip:score>=85?'SUPER AWESOME!':score>=60?'Keep catching those beats!':'Keep practicing. You’ve got this!',tip:score>=85?'Amazing timing! You caught most of the accents.':score>=60?'Great job! Listen closely and keep sharpening those hits.':'Great job giving it a go! Keep practicing, listen carefully, and try that beat again. You’ve got this!'};
+}
 function showTiming(){
-  const box=$('timingResults');box.replaceChildren();box.hidden=false;
-  const title=document.createElement('strong'),p=document.createElement('p'),tip=document.createElement('p');
-  if(!completedTake){title.textContent='Take stopped early';p.textContent='Finish the full eight-count to get feedback.';tip.textContent='Try again when you’re ready.';}
-  else if(!timingResult||timingResult.reason){
-    title.textContent='Nice effort! No score available.';
-    p.textContent=timingResult?.reason||'Motion timing was turned off or could not be measured.';
-    tip.textContent='Watch your replay and try again, or choose the next round yourself.';
-  }else{
-    const score=timingResult.percent;
-    title.textContent=score>=85?'Great job! '+score+'%':score>=60?'Nice work! '+score+'%':'Keep practicing! '+score+'%';
-    p.textContent=timingResult.matched+' of '+timingResult.total+' musical accents had a nearby movement peak.';
-    tip.textContent=battle?(score>=85?'You caught most of the accents!':score>=60?'Nice timing. Keep listening for every accent.':'Keep listening closely!')+' Review this score, then pass the phone.':score>=85?'You caught most of the accents. Ready for the next level?':score>=60?'Listen once more and sharpen the accents you missed, or try the next round.':'Listen carefully to the sounds, then try the same beat again.';
+  const box=$('timingResults'),advice=$('timingAdvice'),p=scorePresentation();box.replaceChildren();advice.replaceChildren();
+  box.dataset.level=p.level;
+  const cheer=document.createElement('strong'),number=document.createElement('span'),label=document.createElement('p');
+  cheer.className='score-cheer';cheer.textContent=p.cheer;box.append(cheer);
+  if(p.number){number.className='score-number';number.textContent=p.number;box.append(number);}
+  label.className='score-label';label.textContent=p.number?'Estimated timing':p.detail;box.append(label);
+  box.hidden=false;
+  const tip=document.createElement('p');tip.textContent=p.tip;advice.append(tip);
+  if(completedTake){
+    const saved=document.createElement('p');saved.textContent=takeScoreEmbedded?'Your saved video includes the branded score reveal at the end.':'Score is displayed in this preview. This device did not support adding the score reveal to the video file.';advice.append(saved);
   }
-  const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. Lighting, camera motion, movement size and device latency affect results.';
-  box.append(title,p,tip,caveat);
+  const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. Lighting, camera motion, movement size and device latency affect results.';advice.append(caveat);
+  advice.hidden=false;
+}
+function completeChallenge(){
+  completedTake=true;finishTiming();stopGeneratedAudio();
+  const liveMessage='Great work! Recording stopped automatically. Review your video and score.';
+  if(!brandedTrack||!brandCanvas||!brandDraw||mediaRecorder?.state!=='recording'){
+    finishRecording(liveMessage);return;
+  }
+  try{
+    // Freeze the final branded frame and immediately turn the actual camera off.
+    // Only that frozen frame + score artwork is recorded for the short outro.
+    const frozen=document.createElement('canvas');frozen.width=720;frozen.height=1280;
+    const fc=frozen.getContext('2d');if(!fc)throw Error('Canvas unavailable');
+    fc.drawImage(brandCanvas,0,0);
+    brandOutro={frozen,presentation:scorePresentation(),started:performance.now()};
+    releaseCamera();brandDraw();syncUI();say('Great work! Adding your score reveal to the video…');
+    outroTimer=setTimeout(()=>{
+      outroTimer=0;takeScoreEmbedded=true;
+      finishRecording('Your video is ready with the score reveal. Review it and save it to your device.');
+    },SCORE_REVEAL_MS);
+  }catch(e){
+    brandOutro=null;takeScoreEmbedded=false;finishRecording(liveMessage);
+  }
 }
 function scheduleChallenge(run){
   const beat=60/Number($('tempo').value);
   const lead=$('lead').checked?4:0;
-  const gap=2;
+  const repeatLead=4;
   const start=ctx.currentTime+.12;
-  const moveStart=lead+8+gap;
+  const moveStart=lead+8+repeatLead;
   const total=moveStart+8;
   if($('motionOpt').checked)startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat);
   for(let i=0;i<lead;i++)sound(start+i*beat,'click');
+  for(let i=0;i<repeatLead;i++)sound(start+(lead+8+i)*beat,'click');
   for(const [i,type,pitch] of pattern){
     sound(start+(lead+i)*beat,type,pitch);
     sound(start+(moveStart+i)*beat,type,pitch);
@@ -181,14 +248,13 @@ function scheduleChallenge(run){
     if(run===recordSequence&&busy&&mediaRecorder?.state==='recording')work();
   },Math.max(0,(start+offset*beat-ctx.currentTime)*1000)));
   stage('stepReady');say('Get ready… the beat is about to start.');
-  for(let i=0;i<lead;i++)later(i,()=>say('Get ready · '+(lead-i)));
+  for(let i=0;i<lead;i++)later(i,()=>{highlight(4+i);say('Get ready · '+(5+i));});
   later(lead,()=>{stage('stepListen');say('LISTEN — react naturally and remember the sounds. Recording is on.');});
   for(let i=0;i<8;i++)later(lead+i,()=>highlight(i));
-  later(lead+8,()=>{highlight(-1);say('Your turn in 2…');});
-  later(lead+9,()=>say('Your turn in 1…'));
+  for(let i=0;i<repeatLead;i++)later(lead+8+i,()=>{stage('stepReady');highlight(4+i);say('YOUR TURN · '+(5+i));});
   later(moveStart,()=>{stage('stepMove');say('MATCH — the same sounds are playing again. Show your moves!');});
   for(let i=0;i<8;i++)later(moveStart+i,()=>highlight(i));
-  later(total+.15,()=>{completedTake=true;finishTiming();finishRecording('Great work! Recording stopped automatically. Review your video and score.');});
+  later(total+.15,completeChallenge);
 }
 async function playAndRecord(){
   if(busy||startingPlay||cameraPending||takeBlob||(battle&&battle.done))return;
@@ -207,7 +273,7 @@ async function playAndRecord(){
 }
 async function beginRecording(){
   if(busy||!readyCamera()||takeBlob)return;
-  const run=++recordSequence;completedTake=false;timingResult=null;busy=true;syncUI();stopGeneratedAudio();
+  const run=++recordSequence;completedTake=false;timingResult=null;takeScoreEmbedded=false;busy=true;syncUI();stopGeneratedAudio();
   say('Preparing your beat and camera…');
   try{
     ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
@@ -245,6 +311,7 @@ async function beginRecording(){
   }
 }
 function finishRecording(message){
+  if(outroTimer)clearTimeout(outroTimer);outroTimer=0;
   stopGeneratedAudio();stopTiming();timingSession=null;
   const r=mediaRecorder;
   if(r&&r.state!=='inactive'){r.finalMessage=message;try{r.stop();}catch(e){stopBranding();busy=false;mediaRecorder=null;capturedStream=null;syncUI();say('Recording stopped unexpectedly.');}}
@@ -338,8 +405,8 @@ let appScreen='welcome',guideSpeech=[],guideTrigger=null,guideGeneration=0;
 const guideSegments=[
  'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
  'The camera records your reaction while you listen to one eight count.',
- 'When the exact same beat automatically repeats, move and match every sound.',
- 'Recording stops automatically when the second eight count finishes.',
+ 'After a five, six, seven, eight count-in, the same beat repeats. Match every sound.',
+ 'The camera stops after the second eight count, then you will see your score reveal.',
  'Check your estimated timing score. Try again or move up a level.',
  'In multiplayer, take turns with the same beat. The highest total after ten rounds wins.',
  'Have fun! Let’s smash those beats!'
