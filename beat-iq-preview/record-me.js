@@ -482,7 +482,7 @@ function finishRecording(message){
   // If inactive already, the pending stop event owns the review state.
 }
 // Session-only clip gallery. No upload, database, or persistent browser storage.
-let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null;
+let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null,galleryCurrentId=null;
 function galleryReady(){return battle?!!battle.done:soloFinished;}
 function galleryClipTitle(clip){return clip.solo?'Level '+clip.level+' · Attempt '+clip.attempt:clip.label+' · Round '+clip.round;}
 function clearGalleryPreview(){
@@ -501,10 +501,15 @@ function renderGallery(){
   const list=$('galleryList');list.replaceChildren();
   $('videoGallery').hidden=!galleryReady();
   $('galleryIntro').textContent=battle?'Champion revealed! Choose your favorite recordings to save.':'Your solo challenge recordings are ready! Choose your favorite attempts to save.';
-  if(!galleryReady()){updateGallerySelection();return;}
+  const picker=$('galleryPicker');picker.replaceChildren();
+  if(!galleryReady()){galleryCurrentId=null;picker.disabled=true;updateGallerySelection();return;}
   $('galleryCount').textContent=galleryClips.length+' video'+(galleryClips.length===1?'':'s')+' available';
-  if(!galleryClips.length){const p=document.createElement('p');p.className='sub';p.textContent='No completed challenge recordings are available.';list.append(p);}
-  for(const clip of galleryClips){
+  picker.disabled=!galleryClips.length;
+  if(!galleryClips.some(c=>c.id===galleryCurrentId))galleryCurrentId=galleryClips[0]?.id??null;
+  for(const clip of galleryClips){const option=document.createElement('option');option.value=String(clip.id);option.textContent=galleryClipTitle(clip)+(Number.isFinite(clip.score)?' · '+clip.score+'%':' · No score');picker.append(option);}
+  if(galleryCurrentId!==null)picker.value=String(galleryCurrentId);
+  if(!galleryClips.length){const option=document.createElement('option');option.textContent='No recordings available';picker.append(option);const p=document.createElement('p');p.className='sub';p.textContent='No completed challenge recordings are available.';list.append(p);}
+  for(const clip of galleryClips.filter(c=>c.id===galleryCurrentId)){
     const card=document.createElement('article');card.className='gallery-card';
     const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=gallerySelected.has(clip.id);check.onchange=()=>{if(check.checked)gallerySelected.add(clip.id);else gallerySelected.delete(clip.id);updateGallerySelection();};
     const name=document.createElement('span');name.textContent=galleryClipTitle(clip);label.append(check,name);card.append(label);
@@ -546,15 +551,17 @@ async function shareGalleryClip(clip){
   if(navigator.share&&navigator.canShare?.({files:[file]})){try{await navigator.share(data)}catch(e){if(e.name!=='AbortError')$('galleryStatus').textContent='Share unavailable. Save the video and share it from your device.';}}else $('galleryStatus').textContent='Save the video and share it from your device.';
 }
 $('galleryShareEligibility').onchange=renderGallery;
+$('galleryPicker').onchange=()=>{const id=Number($('galleryPicker').value);if(galleryClips.some(c=>c.id===id)){clearGalleryPreview();galleryCurrentId=id;renderGallery();}};
+$('galleryEndGame').onclick=()=>{if(galleryReady())returnToModes();};
 function removeGalleryClip(clip){
   if(!window.confirm('Remove this temporary video from the gallery? Save a copy first if you want to keep it.'))return;
   clearGalleryPreview();galleryClips=galleryClips.filter(c=>c.id!==clip.id);gallerySelected.delete(clip.id);renderGallery();
 }
 function clearGallery(){
-  clearGalleryPreview();galleryClips=[];gallerySelected.clear();gallerySequence=0;$('galleryShareEligibility').value='';$('galleryStatus').textContent='';renderGallery();
+  clearGalleryPreview();galleryClips=[];gallerySelected.clear();gallerySequence=0;galleryCurrentId=null;$('galleryShareEligibility').value='';$('galleryStatus').textContent='';renderGallery();
 }
 $('gallerySelectAll').onclick=()=>{if(gallerySelected.size===galleryClips.length)gallerySelected.clear();else galleryClips.forEach(c=>gallerySelected.add(c.id));renderGallery();};
-$('gallerySaveSelected').onclick=()=>{const clip=galleryClips.find(c=>gallerySelected.has(c.id));if(clip)saveGalleryClip(clip);};
+$('gallerySaveSelected').onclick=()=>{const clip=galleryClips.find(c=>gallerySelected.has(c.id));if(clip){if(galleryCurrentId!==clip.id){clearGalleryPreview();galleryCurrentId=clip.id;}saveGalleryClip(clip);}};
 function takeFile(){
   if(!takeBlob)return null;
   const ext=takeBlob.type.includes('mp4')?'mp4':'webm';
