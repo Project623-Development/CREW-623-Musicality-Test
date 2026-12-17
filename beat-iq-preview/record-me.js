@@ -1,7 +1,7 @@
 /* BEAT IQ 623 — local-only Record Me challenge. */
 'use strict';
 let musicCapture, cameraStream, mediaRecorder, capturedStream, takeBlob, takeUrl, brandedTrack, brandFrame=0;
-let brandCanvas=null,brandDraw=null,brandOutro=null,outroTimer=0,takeScoreEmbedded=false;
+let brandCanvas=null,brandDraw=null,brandOutro=null,outroTimer=0,takeScoreEmbedded=false,takeLogoEmbedded=false;
 const SCORE_REVEAL_MS=2000;
 const challengeCaption='Hear it. Feel it. Move it. And excel in your musicality. #BeatIQ623 #BeatIQChallenge';
 let battle=null;
@@ -48,14 +48,14 @@ function syncUI(){
   $('changeMode').disabled=busy||cameraPending||startingPlay;
   for(const button of document.querySelectorAll('.guide-open'))button.disabled=busy||cameraPending||startingPlay;
   $('cameraPreview').hidden=!readyCamera()||!!takeBlob;
-  $('takePreview').hidden=!takeBlob;
+  $('takePreview').hidden=!takeBlob;$('liveBrandOverlay').hidden=!!takeBlob||!!brandOutro;
   $('camPlaceholder').hidden=readyCamera()||!!takeBlob||!!brandOutro;
   $('outroPreview').hidden=!brandOutro;
 }
 function clearTake(){
   $('takePreview').pause();$('takePreview').removeAttribute('src');$('takePreview').load();
   if(takeUrl)URL.revokeObjectURL(takeUrl);
-  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;takeScoreEmbedded=false;$('timingResults').hidden=true;$('timingAdvice').hidden=true;$('shareEligibility').value='';
+  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;takeScoreEmbedded=false;takeLogoEmbedded=false;$('timingResults').hidden=true;$('timingAdvice').hidden=true;$('shareEligibility').value='';
 }
 function releaseCamera(){
   const stream=cameraStream;cameraStream=null;
@@ -140,8 +140,21 @@ function drawScoreReveal(c,p,elapsed){
   }
   c.restore();
 }
+function drawVideoBrand(c,logo){
+  // A reserved footer leaves the complete dance frame visible above it.
+  const y=1140;c.save();
+  const bg=c.createLinearGradient(0,y,720,1280);bg.addColorStop(0,'#0b0b0e');bg.addColorStop(1,'#19130a');c.fillStyle=bg;c.fillRect(0,y,720,140);
+  c.fillStyle='#d8a841';c.fillRect(0,y,720,3);
+  const hasLogo=!!(logo?.complete&&logo.naturalWidth>0&&logo.naturalHeight>0);
+  let x=32;
+  if(hasLogo){c.drawImage(logo,22,1157,106,106);x=148;takeLogoEmbedded=true;}
+  c.textAlign='left';c.textBaseline='alphabetic';c.lineJoin='round';
+  c.fillStyle='#f6d570';c.font='italic 900 44px "Avenir Next", system-ui, sans-serif';c.fillText('BEAT IQ 623',x,1201,720-x-24);
+  c.fillStyle='#fff';c.font='bold 26px system-ui, sans-serif';c.fillText('#BeatIQChallenge',x,1241,720-x-24);
+  c.restore();
+}
 function makeBrandedVideoTrack(){
-  const video=$('cameraPreview'),raw=cameraStream.getVideoTracks()[0];
+  const video=$('cameraPreview'),logo=$('videoBrandLogo'),raw=cameraStream.getVideoTracks()[0];
   try{
     const canvas=$('outroPreview');canvas.width=720;canvas.height=1280;
     if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
@@ -153,17 +166,15 @@ function makeBrandedVideoTrack(){
         return;
       }
       c.fillStyle='#101010';c.fillRect(0,0,720,1280);
-      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(720/video.videoWidth,1280/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;c.drawImage(video,(720-w)/2,(1280-h)/2,w,h);}
-      c.fillStyle='rgba(0,0,0,.78)';c.fillRect(0,1140,720,140);
-      c.fillStyle='#dfb84e';c.font='bold 46px system-ui';c.textAlign='left';c.fillText('BEAT IQ 623',32,1200);
-      c.fillStyle='white';c.font='bold 27px system-ui';c.fillText('#BeatIQChallenge',32,1243);
+      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(720/video.videoWidth,1140/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;c.drawImage(video,(720-w)/2,(1140-h)/2,w,h);}
+      drawVideoBrand(c,logo);
     };
     draw();const stream=canvas.captureStream(30);brandedTrack=stream.getVideoTracks()[0];
-    if(!brandedTrack)return raw;
+    if(!brandedTrack){takeLogoEmbedded=false;return raw;}
     brandCanvas=canvas;brandDraw=draw;
     const loop=()=>{if(!brandedTrack)return;draw();brandFrame=requestAnimationFrame(loop);};brandFrame=requestAnimationFrame(loop);
     return brandedTrack;
-  }catch(e){stopBranding();return raw;}
+  }catch(e){stopBranding();takeLogoEmbedded=false;return raw;}
 }
 function selectMime(){
   if(typeof MediaRecorder.isTypeSupported!=='function')return '';
@@ -247,6 +258,7 @@ function showTiming(){
   if(completedTake){
     const saved=document.createElement('p');saved.textContent=takeScoreEmbedded?'Your saved video includes the branded score reveal at the end.':'Score is displayed in this preview. This device did not support adding the score reveal to the video file.';advice.append(saved);
   }
+  const branding=document.createElement('p');branding.textContent=takeLogoEmbedded?'Your saved video includes the official BEAT IQ 623 logo.':'Official logo unavailable in this recording on this device. The preview is not proof of an embedded logo.';advice.append(branding);
   const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. '+(timingResult?.flow?'Sustained sounds use estimated motion coverage, not fluidity or creativity. ':'')+'Lighting, camera motion, movement size and device latency affect results.';advice.append(caveat);
   advice.hidden=false;
 }
@@ -346,7 +358,7 @@ async function playAndRecord(){
 }
 async function beginRecording(){
   if(busy||!readyCamera()||takeBlob)return;
-  const run=++recordSequence;completedTake=false;timingResult=null;takeScoreEmbedded=false;busy=true;syncUI();stopGeneratedAudio();
+  const run=++recordSequence;completedTake=false;timingResult=null;takeScoreEmbedded=false;takeLogoEmbedded=false;busy=true;syncUI();stopGeneratedAudio();
   say('Preparing your beat and camera…');
   try{
     ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
@@ -354,6 +366,7 @@ async function beginRecording(){
     initBeatOutput();
     if(!musicCapture)throw new Error('This browser cannot record the beat audio.');
     if(!noise){noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.2),ctx.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+    const logo=$('videoBrandLogo');if(!logo.complete&&typeof logo.decode==='function')await Promise.race([logo.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1200))]);if(run!==recordSequence||!busy)return;
     capturedStream=new MediaStream([makeBrandedVideoTrack(),...musicCapture.stream.getAudioTracks()]);
     if(!capturedStream.getAudioTracks().length)throw new Error('Beat audio is unavailable.');
     const mime=selectMime();
@@ -415,7 +428,7 @@ function renderGallery(){
     const card=document.createElement('article');card.className='gallery-card';
     const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=gallerySelected.has(clip.id);check.onchange=()=>{if(check.checked)gallerySelected.add(clip.id);else gallerySelected.delete(clip.id);updateGallerySelection();};
     const name=document.createElement('span');name.textContent=clip.label+' · Round '+clip.round;label.append(check,name);card.append(label);
-    const detail=document.createElement('p');detail.className='sub';detail.textContent=(Number.isFinite(clip.score)?'Score: '+clip.score+'%':'No timing score')+(battle?.done&&clip.round>battle.completedRounds?' · Unfinished round, not counted':clip.embedded?' · Score in video':'');card.append(detail);
+    const detail=document.createElement('p');detail.className='sub';detail.textContent=(Number.isFinite(clip.score)?'Score: '+clip.score+'%':'No timing score')+(battle?.done&&clip.round>battle.completedRounds?' · Unfinished round, not counted':clip.embedded?' · Score in video':'')+(clip.logo?' · Official logo':' · Logo unavailable');card.append(detail);
     const actions=document.createElement('div');actions.className='gallery-actions';
     for(const [word,action,cls] of [['Preview',()=>previewGalleryClip(clip),''],['Save',()=>saveGalleryClip(clip),'save-clip'],['Remove',()=>removeGalleryClip(clip),'']]){
       const btn=document.createElement('button');btn.type='button';btn.textContent=word;btn.className=cls;btn.onclick=action;actions.append(btn);
@@ -426,7 +439,7 @@ function renderGallery(){
 }
 function archiveBattleTake(){
   if(!battle||!takeBlob||galleryClips.some(c=>c.blob===takeBlob))return;
-  galleryClips.push({id:++gallerySequence,label:competitorLabel(battle.turn),round:battle.round,score:timingResult?.percent,embedded:takeScoreEmbedded,blob:takeBlob});
+  galleryClips.push({id:++gallerySequence,label:competitorLabel(battle.turn),round:battle.round,score:timingResult?.percent,embedded:takeScoreEmbedded,logo:takeLogoEmbedded,blob:takeBlob});
   renderGallery();
 }
 function previewGalleryClip(clip){
