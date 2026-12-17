@@ -381,7 +381,7 @@ $('discardTake').onclick=()=>{clearTake();releaseCamera();syncUI();say('Take del
 $('shareEligibility').onchange=syncUI;
 $('nextRound').onclick=()=>{clearTake();stop();generate();syncUI();say('New round ready! Press Play & Record.');focusPlay();};
 $('advanceLevel').onclick=()=>{if(!completedTake||Number($('level').value)>=8)return;clearTake();$('level').value=String(Number($('level').value)+1);try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}stop();generate();syncUI();say('Level '+$('level').value+' ready! Press Play & Record.');focusPlay();};
-// Local multiplayer: same phrase for every player in a round, one scored take per player.
+// Local multiplayer: unique timing per player per round, one scored take per player.
 function drawBattle(){
   const info=$('battleInfo'),scores=$('battleScores');
   info.hidden=!battle;scores.hidden=!battle;scores.replaceChildren();scores.className='battle-board';
@@ -411,19 +411,19 @@ function startBattle(){
   const players=Number($('playerCount').value);
   if(busy||battle||takeBlob)return;
   if(players===1){say('Solo mode. Press Play & Record to start the challenge.');return;}
-  stop();battle={players,round:1,turn:0,totals:Array(players).fill(0),done:false,previousLevel:$('level').value,previousStyle:$('palette').value};
-  $('level').value='1';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate();syncUI();
-  say('Player 1, press Play & Record! Every player will get the same beat this round.');
+  stop();battle={players,round:1,turn:0,totals:Array(players).fill(0),done:false,usedTimings:new Set(),previousLevel:$('level').value,previousStyle:$('palette').value};
+  $('level').value='1';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate(battle.usedTimings);syncUI();
+  say('Player 1, press Play & Record! Every player gets a fresh eight-count at the same difficulty.');
 }
 function acceptBattleScore(){
   if(!battle||battle.done||busy||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
   battle.totals[battle.turn]+=timingResult.percent;
   clearTake();stop();
-  if(battle.turn+1<battle.players)battle.turn++;
-  else if(battle.round<10){battle.round++;battle.turn=0;$('level').value=String(Math.min(battle.round,8));generate();}
+  if(battle.turn+1<battle.players){battle.turn++;generate(battle.usedTimings);}
+  else if(battle.round<10){battle.round++;battle.turn=0;battle.usedTimings.clear();$('level').value=String(Math.min(battle.round,8));generate(battle.usedTimings);}
   else{battle.done=true;releaseCamera();}
   syncUI();
-  say(battle.done?'Dance battle complete! Check the final leaderboard.':'Pass the phone to Player '+(battle.turn+1)+'. Press Play & Record when ready.');if(!battle.done)focusPlay();else $('gamePanel').scrollIntoView({block:'start'});
+  say(battle.done?'Dance battle complete! Check the final leaderboard.':'Pass the phone to Player '+(battle.turn+1)+'. Your fresh beat is ready. Press Play & Record when ready.');if(!battle.done)focusPlay();else $('gamePanel').scrollIntoView({block:'start'});
 }
 function endBattle(){
   if(busy||startingPlay||cameraPending||!battle)return;
@@ -445,7 +445,7 @@ const guideSegments=[
  'After a five, six, seven, eight count-in, the same beat repeats. Match every sound.',
  'The camera stops after the second eight count, then you will see your score reveal.',
  'Check your estimated timing score. Try again or move up a level.',
- 'In multiplayer, take turns with the same beat. The highest total after ten rounds wins.',
+ 'In multiplayer, each player gets a different eight-count at the same difficulty. The highest total after ten rounds wins.',
  'Have fun! Let’s smash those beats!'
 ];
 function showAppScreen(screen){
