@@ -38,10 +38,10 @@ function syncUI(){
   $('play').textContent=brandOutro?'Adding score to video…':busy?'● Recording both eight-counts…':startingPlay||cameraPending?'Starting camera…':takeBlob?'Recording complete':'▶ Play & Record';
   $('finishTake').hidden=!busy||!!brandOutro;
   $('recBadge').hidden=!!brandOutro||!mediaRecorder||mediaRecorder.state!=='recording';
-  $('takeActions').hidden=!takeBlob||busy;
+  $('takeActions').hidden=!takeBlob||busy;$('saveTake').hidden=!takeBlob||busy;
   $('shareTake').disabled=busy||!takeBlob||!$('shareEligibility').value;
-  $('advanceLevel').disabled=busy||!takeBlob||!completedTake||Number($('level').value)>=8;
-  $('advanceLevel').textContent=Number($('level').value)>=8?'Super Awesome level reached!':'Next level';
+  $('advanceLevel').disabled=busy||!takeBlob||!completedTake||Number($('level').value)>=10;
+  $('advanceLevel').textContent=Number($('level').value)>=10?'Super Awesome level reached!':'Next level';
   $('nextRound').disabled=busy||!takeBlob;
   updateBattleControls();
   $('gamePanel').hidden=!battle;
@@ -418,7 +418,7 @@ $('redoTake').onclick=()=>{clearTake();releaseCamera();syncUI();say('Same beat r
 $('discardTake').onclick=()=>{clearTake();releaseCamera();syncUI();say('Take deleted. Press Play & Record for a new take.');focusPlay();};
 $('shareEligibility').onchange=syncUI;
 $('nextRound').onclick=()=>{clearTake();stop();generate();syncUI();say('New round ready! Press Play & Record.');focusPlay();};
-$('advanceLevel').onclick=()=>{if(!completedTake||Number($('level').value)>=8)return;clearTake();$('level').value=String(Number($('level').value)+1);try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}stop();generate();syncUI();say('Level '+$('level').value+' ready! Press Play & Record.');focusPlay();};
+$('advanceLevel').onclick=()=>{if(!completedTake||Number($('level').value)>=10)return;clearTake();$('level').value=String(Number($('level').value)+1);try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}stop();generate();syncUI();say('Level '+$('level').value+' ready! Press Play & Record.');focusPlay();};
 // Local multiplayer: unique timing per player per round, one scored take per player.
 function competitorLabel(index,b=battle){return (b?.teamSize?'Group ':'Player ')+(index+1);}
 function battleSetup(value){
@@ -453,8 +453,8 @@ function drawBattle(){
   if(!battle)return;
   if(battle.done){
     const best=Math.max(...battle.totals),winners=winnerIndices(battle).map(i=>competitorLabel(i));
-    info.textContent=(winners.length>1?'Tie! ':'Winner! ')+winners.join(' & ')+' · '+best+' / 1000 points';
-  }else info.textContent='Round '+battle.round+' of 10 · '+competitorLabel(battle.turn)+' of '+battle.players+(battle.teamSize?' · '+battle.teamSize+' dancers':'');
+    info.textContent=(winners.length>1?'Tie! ':'Winner! ')+winners.join(' & ')+' · '+best+' / '+(battle.completedRounds*100)+' points · '+battle.completedRounds+' of 10 rounds';
+  }else info.textContent='Round '+battle.round+' of 10 · Level '+battle.round+' · '+competitorLabel(battle.turn)+' of '+battle.players+(battle.teamSize?' · '+battle.teamSize+' dancers':'');
   battle.totals.forEach((score,i)=>{const row=document.createElement('div'),name=document.createElement('span'),points=document.createElement('span');name.textContent=competitorLabel(i);points.textContent=score+' pts';if(battle.done&&winnerIndices(battle).includes(i))row.className='winner';else if(!battle.done&&i===battle.turn)row.className='current';row.append(name,points);scores.append(row);});
 }
 function updateBattleControls(){
@@ -463,7 +463,11 @@ function updateBattleControls(){
   $('startBattle').disabled=busy||!!battle||!!takeBlob;
   $('battleStyle').disabled=busy||!!battle||!!takeBlob;
   $('endBattle').hidden=!battle;$('endBattle').disabled=busy||startingPlay||cameraPending;
-  $('acceptBattle').hidden=!active;$('acceptBattle').disabled=!active||busy||!takeBlob||!valid;
+  $('acceptBattle').hidden=!active;$('acceptBattle').disabled=!active||busy||startingPlay||cameraPending||!takeBlob||!valid;
+  $('acceptBattle').textContent=active&&battle.round===10&&battle.turn===battle.players-1?'Reveal champion':active&&battle.teamSize?'Next group':'Next player';
+  const finalTurn=active&&battle.turn===battle.players-1&&!!takeBlob&&valid;
+  $('finishBattle').hidden=!active;$('finishBattle').disabled=!active||busy||startingPlay||cameraPending||(!battle.completedRounds&&!finalTurn);
+  $('finishBattle').textContent=active&&!battle.completedRounds&&!finalTurn?'Finish one full round to reveal a winner':'Finish early & reveal winner';
   if(battle){
     for(const id of ['level','palette','tempo','beatVolume','lead','next','motionOpt','advanceLevel','nextRound'])$(id).disabled=true;
     $('advanceLevel').hidden=true;$('nextRound').hidden=true;
@@ -476,26 +480,44 @@ function startBattle(){
   const {players,teamSize}=battleSetup($('playerCount').value);
   if(busy||battle||takeBlob||!Number.isInteger(players)||players<1||players>6)return;
   if(players===1){say('Solo mode. Press Play & Record to start the challenge.');return;}
-  stop();battle={players,teamSize,round:1,turn:0,totals:Array(players).fill(0),done:false,usedTimings:new Set(),previousLevel:$('level').value,previousStyle:$('palette').value};
+  stop();battle={players,teamSize,round:1,turn:0,totals:Array(players).fill(0),completedTotals:Array(players).fill(0),completedRounds:0,done:false,usedTimings:new Set(),previousLevel:$('level').value,previousStyle:$('palette').value};
   $('level').value='1';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate(battle.usedTimings);syncUI();
   say(competitorLabel(0)+', press Play & Record! '+(teamSize?'Fit your whole group in the camera. Dance together.':'Every player gets a fresh eight-count at the same difficulty.'));
 }
+function rememberCompletedRound(){battle.completedRounds=battle.round;battle.completedTotals=battle.totals.slice();}
+function showBattleChampion(){
+  battle.done=true;releaseCamera();syncUI();
+  say('Dance battle complete! Check the final leaderboard.');$('gamePanel').scrollIntoView({block:'start'});playChampion();
+}
 function acceptBattleScore(){
-  if(!battle||battle.done||busy||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
+  if(!battle||battle.done||busy||startingPlay||cameraPending||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
   battle.totals[battle.turn]+=timingResult.percent;
   clearTake();stop();
   if(battle.turn+1<battle.players){battle.turn++;generate(battle.usedTimings);}
-  else if(battle.round<10){battle.round++;battle.turn=0;battle.usedTimings.clear();$('level').value=String(Math.min(battle.round,8));generate(battle.usedTimings);}
-  else{battle.done=true;releaseCamera();}
+  else{
+    rememberCompletedRound();
+    if(battle.round===10){showBattleChampion();return;}
+    battle.round++;battle.turn=0;battle.usedTimings.clear();$('level').value=String(battle.round);generate(battle.usedTimings);
+  }
   syncUI();
-  say(battle.done?'Dance battle complete! Check the final leaderboard.':'Pass the phone to '+competitorLabel(battle.turn)+'. Your fresh beat is ready. Press Play & Record when ready.');if(!battle.done)focusPlay();else{$('gamePanel').scrollIntoView({block:'start'});playChampion();}
+  say('Pass the phone to '+competitorLabel(battle.turn)+'. Your fresh beat is ready. Press Play & Record when ready.');focusPlay();
+}
+function finishBattleEarly(){
+  if(!battle||battle.done||busy||startingPlay||cameraPending)return;
+  const completesRound=battle.turn===battle.players-1&&!!takeBlob&&completedTake&&Number.isFinite(timingResult?.percent);
+  if(!battle.completedRounds&&!completesRound)return;
+  const hasPartial=!completesRound&&(battle.turn>0||!!takeBlob);
+  if(hasPartial&&!window.confirm('Finish the game now? This unfinished round will not count. The winner will be chosen using '+battle.completedRounds+' complete round(s).'))return;
+  if(completesRound){battle.totals[battle.turn]+=timingResult.percent;rememberCompletedRound();}
+  else battle.totals=battle.completedTotals.slice();
+  stop();showBattleChampion();
 }
 function endBattle(){
   if(busy||startingPlay||cameraPending||!battle)return;
   if(!battle.done&&!window.confirm('End this game and clear the scores?'))return;
   const prev=battle.previousLevel,previousStyle=battle.previousStyle;battle=null;clearTake();releaseCamera();stop();$('level').value=prev;$('palette').value=previousStyle;generate();syncUI();say('Game ended. Choose solo or start a new battle.');
 }
-$('replayChampion').onclick=playChampion;$('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
+$('finishBattle').onclick=finishBattleEarly;$('replayChampion').onclick=playChampion;$('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
 const priorLevelChange=$('level').onchange;$('level').onchange=()=>{priorLevelChange();if(takeBlob)clearTake();try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}syncUI();};
 $('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
 $('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
