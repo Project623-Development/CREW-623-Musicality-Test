@@ -334,8 +334,16 @@ window.addEventListener('pagehide',()=>{hiddenPage=true;playSequence++;if(busy)f
 window.addEventListener('pageshow',()=>{hiddenPage=false;syncUI();});
 
 // Game entry flow: no camera or narration starts automatically at launch.
-let appScreen='welcome',guideSpeech=null,guideTrigger=null;
-const guideWords='Ready to smash the beats? First, press Play and Record and allow camera access if asked. The camera records your reaction while you listen to one eight count. When the exact same beat automatically repeats, do your best to move and match every sound. The camera automatically stops recording when the second eight count is finished. After you finish, check your estimated timing score. Try again or move up a level. If you are playing multiplayer, take turns with the same beat. After ten rounds, the highest total score wins. Have fun!';
+let appScreen='welcome',guideSpeech=[],guideTrigger=null,guideGeneration=0;
+const guideSegments=[
+ 'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
+ 'The camera records your reaction while you listen to one eight count.',
+ 'When the exact same beat automatically repeats, move and match every sound.',
+ 'Recording stops automatically when the second eight count finishes.',
+ 'Check your estimated timing score. Try again or move up a level.',
+ 'In multiplayer, take turns with the same beat. The highest total after ten rounds wins.',
+ 'Have fun! Let’s smash those beats!'
+];
 function showAppScreen(screen){
   appScreen=screen;document.body.classList.toggle('game-active',screen==='game');
   for(const id of ['welcome','mode','game']) $(id+'Screen').hidden=id!==screen;
@@ -354,8 +362,11 @@ function returnToModes(){
   showAppScreen('mode');
 }
 function stopGuideVoice(){
+  // Invalidate callbacks before cancelling queued speech.
+  guideGeneration++;
+  guideSpeech=[];
   if('speechSynthesis' in window)window.speechSynthesis.cancel();
-  guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;
+  $('stopGuide').disabled=true;$('replayGuide').disabled=false;
 }
 function speakGuide(){
   stopGuideVoice();
@@ -363,15 +374,35 @@ function speakGuide(){
     $('guideStatus').textContent='Voice playback is not supported on this device. Read the steps above.';return;
   }
   try{
-    const u=new SpeechSynthesisUtterance(guideWords);guideSpeech=u;u.lang='en-US';u.rate=.95;u.pitch=1.05;
-    u.onend=()=>{if(guideSpeech!==u)return;guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;$('guideStatus').textContent='Ready to play!';};
-    u.onerror=()=>{if(guideSpeech!==u)return;guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;$('guideStatus').textContent='Voice unavailable. You can read the steps above.';};
+    const run=guideGeneration;
+    const synth=window.speechSynthesis;
+    let count=0;
+    // Queue short phrases during the user's tap instead of one long utterance.
+    // Keep all utterances alive until the final closing line has ended.
+    guideSpeech=guideSegments.map((words,index)=>{
+      const u=new SpeechSynthesisUtterance(words);u.lang='en-US';u.rate=.94;u.pitch=1.05;
+      u.onstart=()=>{if(run===guideGeneration)$('guideStatus').textContent='Playing instructions · '+(index+1)+' of '+guideSegments.length+'…';};
+      u.onend=()=>{
+        if(run!==guideGeneration)return;
+        count++;
+        if(count===guideSegments.length){
+          guideSpeech=[];$('stopGuide').disabled=true;$('replayGuide').disabled=false;
+          $('guideStatus').textContent='Ready to play. Have fun!';
+        }
+      };
+      u.onerror=()=>{
+        if(run!==guideGeneration)return;
+        stopGuideVoice();$('guideStatus').textContent='Voice playback was interrupted. Press Play voice to try again, or read the steps above.';
+      };
+      return u;
+    });
     $('stopGuide').disabled=false;$('replayGuide').disabled=true;$('guideStatus').textContent='Playing instructions…';
-    window.speechSynthesis.speak(u);
+    if(synth.paused)synth.resume();
+    for(const u of guideSpeech)synth.speak(u);
   }catch(e){stopGuideVoice();$('guideStatus').textContent='Voice unavailable. Read the steps above.';}
 }
 function openGuide(event){
-  if(busy||cameraPending)return;
+  if(busy||cameraPending||startingPlay)return;
   if(appScreen==='game')stop();
   guideTrigger=event.currentTarget;
   const dialog=$('playGuide');
