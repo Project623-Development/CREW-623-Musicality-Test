@@ -408,7 +408,7 @@ function updateGallerySelection(){
 function renderGallery(){
   const list=$('galleryList');list.replaceChildren();
   $('videoGallery').hidden=!battle;
-  $('galleryIntro').textContent=battle?.done?'Champion revealed! Scroll through your game videos and save your favorites.':'Completed turns appear below. Save any clip now or after the champion reveal.';
+  $('galleryIntro').textContent=battle?.done?'Champion revealed! Scroll below to save your favorites. Unsaved videos disappear when you leave or reload.':'Completed turns appear below. Save any clip now or after the champion reveal.';
   $('galleryCount').textContent=galleryClips.length+' video'+(galleryClips.length===1?'':'s')+' available';
   if(!galleryClips.length){const p=document.createElement('p');p.className='sub';p.textContent='Your completed multiplayer videos will appear here.';list.append(p);}
   for(const clip of galleryClips){
@@ -546,7 +546,7 @@ function startBattle(){
 function rememberCompletedRound(){battle.completedRounds=battle.round;battle.completedTotals=battle.totals.slice();}
 function showBattleChampion(){
   battle.done=true;releaseCamera();syncUI();renderGallery();
-  say('Dance battle complete! Scroll below to save your videos.');$('gamePanel').scrollIntoView({block:'start'});playChampion();
+  say('Dance battle complete! Scroll below to save your videos. Unsaved videos disappear when you leave or reload the game.');$('gamePanel').scrollIntoView({block:'start'});playChampion();
 }
 function acceptBattleScore(){
   if(!battle||battle.done||busy||startingPlay||cameraPending||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
@@ -574,7 +574,7 @@ function finishBattleEarly(){
 }
 function endBattle(){
   if(busy||startingPlay||cameraPending||!battle)return;
-  if((galleryClips.length||takeBlob)&&!window.confirm('Leave this game? All temporary videos will be discarded. Save any clips you want to keep first.'))return;
+  if((galleryClips.length||takeBlob)&&!window.confirm('Leave this game? Unsaved videos will disappear permanently. Save any clips you want to keep first.'))return;
   if(!battle.done&&!galleryClips.length&&!takeBlob&&!window.confirm('End this game and clear the scores?'))return;
   const prev=battle.previousLevel,previousStyle=battle.previousStyle;battle=null;clearGallery();clearTake();releaseCamera();stop();$('level').value=prev;$('palette').value=previousStyle;generate();syncUI();say('Game ended. Choose solo or start a new battle.');
 }
@@ -582,6 +582,7 @@ $('finishBattle').onclick=finishBattleEarly;$('replayChampion').onclick=playCham
 const priorLevelChange=$('level').onchange;$('level').onchange=()=>{priorLevelChange();if(takeBlob)clearTake();try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}syncUI();};
 $('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
 $('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
+window.addEventListener('beforeunload',e=>{if(galleryClips.length||takeBlob){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',()=>{hiddenPage=true;playSequence++;if(busy)finishRecording('Recording ended when you left the page.');recordSequence++;releaseCamera();clearTake();clearGallery();stopTiming();stopBranding();});
 window.addEventListener('pageshow',()=>{hiddenPage=false;syncUI();});
 
