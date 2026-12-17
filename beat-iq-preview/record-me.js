@@ -6,14 +6,25 @@ const SCORE_REVEAL_MS=2000;
 const challengeCaption='Hear it. Feel it. Move it. And excel in your musicality. #BeatIQ623 #BeatIQChallenge';
 let battle=null;
 let recordSequence=0, playSequence=0, startingPlay=false, busy=false, cameraPending=false, hiddenPage=false, completedTake=false, timingSession=null, timingResult=null, timingFrame=0;
-const controls=['play','next','level','palette','tempo','lead','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound'];
+const controls=['play','next','level','palette','tempo','beatVolume','lead','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound'];
+function applyBeatVolume(){
+  const percent=Math.max(20,Math.min(100,Number($('beatVolume').value)||100));
+  $('beatVolValue').textContent=percent+'%';
+  if(beatOutput){const gain=1.35*percent/100;
+    if(typeof beatOutput.gain.setTargetAtTime==='function')beatOutput.gain.setTargetAtTime(gain,ctx.currentTime,.02);
+    else beatOutput.gain.value=gain;
+  }
+}
 function initBeatOutput(){
   if(beatOutput)return;
-  beatOutput=ctx.createGain();beatOutput.gain.value=.72;
-  const compressor=ctx.createDynamicsCompressor();
-  beatOutput.connect(compressor);compressor.connect(ctx.destination);
+  beatOutput=ctx.createGain();applyBeatVolume();
+  // A little midrange presence helps rhythm accents translate on phone speakers.
+  const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=1450;presence.Q.value=.8;presence.gain.value=2.4;
+  const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-12;compressor.knee.value=16;compressor.ratio.value=5;compressor.attack.value=.006;compressor.release.value=.16;
+  const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.08;
+  beatOutput.connect(presence);presence.connect(compressor);compressor.connect(limiter);limiter.connect(ctx.destination);
   if(typeof ctx.createMediaStreamDestination==='function'){
-    musicCapture=ctx.createMediaStreamDestination();compressor.connect(musicCapture);
+    musicCapture=ctx.createMediaStreamDestination();limiter.connect(musicCapture);
   }
 }
 function stage(id){
@@ -23,7 +34,7 @@ function say(message){$('challengeStatus').textContent=message;}
 function readyCamera(){return !!cameraStream&&cameraStream.getVideoTracks().some(t=>t.readyState==='live');}
 function syncUI(){
   for(const id of controls) $(id).disabled=busy||startingPlay;
-  for(const id of ['play','next','level','palette','tempo','lead','motionOpt']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
+  for(const id of ['play','next','level','palette','tempo','beatVolume','lead','motionOpt']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
   $('play').textContent=brandOutro?'Adding score to video…':busy?'● Recording both eight-counts…':startingPlay||cameraPending?'Starting camera…':takeBlob?'Recording complete':'▶ Play & Record';
   $('finishTake').hidden=!busy||!!brandOutro;
   $('recBadge').hidden=!!brandOutro||!mediaRecorder||mediaRecorder.state!=='recording';
@@ -80,29 +91,53 @@ function stopBranding(){
   if(brandedTrack)brandedTrack.stop();brandedTrack=null;
   brandCanvas=null;brandDraw=null;brandOutro=null;$('outroPreview').hidden=true;
 }
+function expressiveCheer(p){
+  const names={'YOU SMASHED IT!':'You smashed it!','GREAT JOB!':'Great job!','GREAT EFFORT!':'Great effort!','NICE EFFORT!':'Nice effort!'};
+  return names[p.cheer]||p.cheer;
+}
 function drawScoreReveal(c,p,elapsed){
-  const high=p.level==='high',color=high?'#ffdb66':p.level==='mid'?'#ffe5a0':'#a8e9ff';
+  const high=p.level==='high',practice=p.level==='practice';
+  const color=high?'#ffdc6a':practice?'#a8e9ff':'#ffe5a0',shade=practice?'#224e78':'#8a4a13';
   c.save();
-  c.fillStyle='rgba(9,9,15,.86)';c.fillRect(25,62,670,415);
+  // A feathered scrim keeps the expressive lettering legible while the dancer stays visible.
+  const scrim=c.createLinearGradient(0,0,0,570);scrim.addColorStop(0,'rgba(8,8,14,.90)');scrim.addColorStop(.65,'rgba(8,8,14,.83)');scrim.addColorStop(1,'rgba(8,8,14,0)');
+  c.fillStyle=scrim;c.fillRect(0,0,720,570);
   if(high){
-    c.save();c.beginPath();c.rect(25,62,670,415);c.clip();
+    c.save();c.beginPath();c.rect(0,0,720,465);c.clip();
     const phase=Math.min(1,elapsed/500);
-    for(let n=0;n<22;n++){
-      const a=n*Math.PI/11+phase*.12;
-      const cx=360,cy=258,inner=115,outer=420;
-      c.beginPath();c.moveTo(cx+Math.cos(a-.045)*inner,cy+Math.sin(a-.045)*inner);
+    for(let n=0;n<20;n++){
+      const a=n*Math.PI/10+phase*.12,cx=360,cy=241,inner=96,outer=480;
+      c.beginPath();c.moveTo(cx+Math.cos(a-.035)*inner,cy+Math.sin(a-.035)*inner);
       c.lineTo(cx+Math.cos(a)*outer,cy+Math.sin(a)*outer);
-      c.lineTo(cx+Math.cos(a+.045)*inner,cy+Math.sin(a+.045)*inner);c.closePath();
-      c.fillStyle=n%3===0?'rgba(255,217,91,.28)':'rgba(255,191,40,.14)';c.fill();
+      c.lineTo(cx+Math.cos(a+.035)*inner,cy+Math.sin(a+.035)*inner);c.closePath();
+      c.fillStyle=n%3===0?'rgba(255,217,91,.35)':'rgba(255,160,35,.16)';c.fill();
     }
     c.restore();
   }
-  c.strokeStyle=color;c.lineWidth=5;c.strokeRect(25,62,670,415);
-  c.textAlign='center';c.fillStyle='#fff';c.font='900 45px system-ui';c.fillText(p.cheer,360,137,615);
-  c.fillStyle=color;c.font='italic 1000 128px system-ui';c.fillText(p.number||'—',360,276,615);
-  c.fillStyle='#fff';c.font='700 29px system-ui';c.fillText(p.number?'ESTIMATED TIMING':'TIMING FEEDBACK',360,323,610);
-  c.fillStyle='#ececec';c.font='600 27px system-ui';c.fillText(p.detail,360,365,615);
-  c.fillStyle=color;c.font='700 30px system-ui';c.fillText(p.shortTip,360,427,610);
+  // Slanted paint strokes, not a square results card.
+  c.save();c.translate(360,135);c.rotate(-.065);
+  c.beginPath();c.moveTo(-303,-48);c.lineTo(300,-40);c.lineTo(283,45);c.lineTo(-315,40);c.closePath();
+  const ribbon=c.createLinearGradient(-300,0,300,0);ribbon.addColorStop(0,practice?'#23537e':'#a35b13');ribbon.addColorStop(.5,practice?'#0f263f':'#4c260f');ribbon.addColorStop(1,'rgba(14,16,25,.2)');c.fillStyle=ribbon;c.fill();
+  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  c.font=practice?'italic 700 60px Georgia, serif':'italic 900 64px "Avenir Next Condensed", "Arial Narrow", "Trebuchet MS", sans-serif';
+  c.strokeStyle='#101018';c.lineWidth=9;c.strokeText(expressiveCheer(p),0,0,615);c.fillStyle='#fff8e7';c.fillText(expressiveCheer(p),0,0,615);c.restore();
+  c.save();c.translate(360,260);c.rotate(-.085);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  c.font='italic 900 155px "Avenir Next Condensed", "Arial Narrow", "Trebuchet MS", sans-serif';
+  const value=p.number||'—';
+  c.strokeStyle='#0b0b14';c.lineWidth=24;c.strokeText(value,4,12,615);
+  c.strokeStyle=shade;c.lineWidth=13;c.strokeText(value,1,7,615);
+  c.fillStyle=shade;c.fillText(value,1,7,615);
+  c.strokeStyle='#101019';c.lineWidth=8;c.strokeText(value,0,0,615);
+  const lettering=c.createLinearGradient(0,-95,0,85);lettering.addColorStop(0,'#fffdf2');lettering.addColorStop(.45,color);lettering.addColorStop(1,practice?'#53a8f6':'#e89b32');
+  c.fillStyle=lettering;c.shadowColor=practice?'#5db8ff66':'#ffc74d88';c.shadowBlur=22;c.fillText(value,0,0,615);c.restore();
+  c.textAlign='center';c.fillStyle='#fff';c.font='600 26px "Avenir Next", system-ui, sans-serif';c.fillText(p.number?'Estimated timing':'Timing feedback',360,359,610);
+  c.fillStyle='#ececec';c.font='500 24px "Avenir Next", system-ui, sans-serif';c.fillText(p.detail,360,394,615);
+  const closing=p.shortTip==='SUPER AWESOME!'?'Super Awesome!':p.shortTip;
+  c.save();c.translate(360,445);c.rotate(-.025);c.textAlign='center';c.lineJoin='round';c.font='italic 700 35px Georgia, serif';c.strokeStyle='#121319';c.lineWidth=6;c.strokeText(closing,0,0,615);c.fillStyle=color;c.fillText(closing,0,0,615);c.restore();
+  // Sparkle accents for the top performance band.
+  if(high){
+    c.strokeStyle=color;c.lineWidth=5;c.lineCap='round';for(const [x,y,size] of [[85,198,13],[632,206,20],[590,329,11],[126,329,9]]){c.beginPath();c.moveTo(x-size,y);c.lineTo(x+size,y);c.moveTo(x,y-size);c.lineTo(x,y+size);c.stroke();}
+  }
   c.restore();
 }
 function makeBrandedVideoTrack(){
@@ -197,7 +232,7 @@ function showTiming(){
   const box=$('timingResults'),advice=$('timingAdvice'),p=scorePresentation();box.replaceChildren();advice.replaceChildren();
   box.dataset.level=p.level;
   const cheer=document.createElement('strong'),number=document.createElement('span'),label=document.createElement('p');
-  cheer.className='score-cheer';cheer.textContent=p.cheer;box.append(cheer);
+  cheer.className='score-cheer';cheer.textContent=expressiveCheer(p);box.append(cheer);
   if(p.number){number.className='score-number';number.textContent=p.number;box.append(number);}
   label.className='score-label';label.textContent=p.number?'Estimated timing':p.detail;box.append(label);
   box.hidden=false;
@@ -336,6 +371,8 @@ async function shareVideo(){
     try{await navigator.share(data);say('Share sheet closed.');}catch(e){if(e.name!=='AbortError')say('Sharing unavailable. Save the video and share manually with permission.');}
   }else say('Direct video sharing is unavailable here. Save your video and share it manually with permission.');
 }
+try{const v=Number(localStorage.getItem('beat-iq-volume'));if(v>=20&&v<=100)$('beatVolume').value=String(v)}catch{}
+$('beatVolume').oninput=()=>{applyBeatVolume();try{localStorage.setItem('beat-iq-volume',$('beatVolume').value)}catch{}};applyBeatVolume();
 $('play').onclick=playAndRecord;
 $('finishTake').onclick=()=>finishRecording('Recording stopped. Review your take.');
 function focusPlay(){const button=$('play');$('recordChallenge').scrollIntoView({block:'start'});button.focus({preventScroll:true});}
@@ -363,7 +400,7 @@ function updateBattleControls(){
   $('endBattle').hidden=!battle;$('endBattle').disabled=busy||startingPlay||cameraPending;
   $('acceptBattle').hidden=!active;$('acceptBattle').disabled=!active||busy||!takeBlob||!valid;
   if(battle){
-    for(const id of ['level','palette','tempo','lead','next','motionOpt','advanceLevel','nextRound'])$(id).disabled=true;
+    for(const id of ['level','palette','tempo','beatVolume','lead','next','motionOpt','advanceLevel','nextRound'])$(id).disabled=true;
     $('advanceLevel').hidden=true;$('nextRound').hidden=true;
     if(active&&valid){$('redoTake').disabled=true;$('discardTake').disabled=true;}
     if(battle.done){$('play').disabled=true;$('play').textContent='Battle complete';}
