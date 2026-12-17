@@ -173,13 +173,13 @@ function stopGeneratedAudio(){stop();}
 
 // Camera-only motion change estimate. No face recognition, identity, upload or pose grade.
 function stopTiming(){if(timingFrame)cancelAnimationFrame(timingFrame);timingFrame=0;}
-function startTiming(start,end,targets,beat){
+function startTiming(start,end,targets,beat,flowWindows=[]){
   timingResult=null;stopTiming();
   if(!$('motionOpt').checked)return;
   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;
   const c=canvas.getContext('2d',{willReadFrequently:true});
   if(!c)return;
-  timingSession={samples:[],targets,beat,start,end};
+  timingSession={samples:[],targets,beat,start,end,flowWindows};
   let previous=null,last=-Infinity;
   function sample(){
     if(!timingSession||!busy)return;
@@ -201,32 +201,39 @@ function startTiming(start,end,targets,beat){
   }
   timingFrame=requestAnimationFrame(sample);
 }
-function matchMotion(samples,targets,beat){
+function matchMotion(samples,targets,beat,flowWindows=[]){
   if(samples.length<20||!targets.length)return {reason:'Not enough camera frames for timing feedback.'};
   const sorted=samples.map(s=>s.m).sort((a,b)=>a-b);
   const median=sorted[Math.floor(sorted.length*.5)],max=sorted[sorted.length-1];
-  if(max<2.3||max-median<.8)return {reason:'Not enough distinct motion changes to estimate timing. Try with good lighting and a steady camera.'};
+  if((!flowWindows.length&&(max<2.3||max-median<.8))||(flowWindows.length&&max<.8))return {reason:'Not enough distinct motion changes to estimate timing. Try with good lighting and a steady camera.'};
   const threshold=Math.max(1.8,median+(max-median)*.23);
   const peaks=samples.filter((s,i)=>i>0&&i<samples.length-1&&s.m>=threshold&&s.m>=samples[i-1].m&&s.m>samples[i+1].m);
   const accepted=[];
   for(const p of peaks){const last=accepted[accepted.length-1];if(last&&p.t-last.t<.075){if(p.m>last.m)accepted[accepted.length-1]=p;}else accepted.push(p);}
   const tolerance=Math.min(.20,beat*.25),edges=[];
-  targets.forEach((t,i)=>accepted.forEach((p,j)=>{const error=Math.abs(p.t-t);if(error<=tolerance)edges.push({i,j,error});}));
+  targets.forEach((t,i)=>{if(flowWindows.some(w=>Math.abs(w.start-t)<.001))return;accepted.forEach((p,j)=>{const error=Math.abs(p.t-t);if(error<=tolerance)edges.push({i,j,error});});});
   edges.sort((a,b)=>a.error-b.error);
   const usedTargets=new Set(),usedPeaks=new Set();
   for(const edge of edges)if(!usedTargets.has(edge.i)&&!usedPeaks.has(edge.j)){usedTargets.add(edge.i);usedPeaks.add(edge.j);}
-  return {matched:usedTargets.size,total:targets.length,percent:Math.round(100*usedTargets.size/targets.length)};
+  // A sustained cue rewards motion across the window, not just sharp peaks.
+  for(const w of flowWindows){
+    const i=targets.findIndex(t=>Math.abs(t-w.start)<.001);if(i<0)continue;
+    const threshold=Math.max(.8,Math.min(2.3,median*.65)),parts=Array.from({length:3},(_,k)=>samples.filter(s=>s.t>=w.start+(w.end-w.start)*k/3&&s.t<w.start+(w.end-w.start)*(k+1)/3));
+    const moving=parts.map(p=>p.length>=2&&p.filter(s=>s.m>=threshold).length/p.length>=.5);
+    if(moving[0]&&moving.filter(Boolean).length>=2)usedTargets.add(i);
+  }
+  return {matched:usedTargets.size,total:targets.length,percent:Math.round(100*usedTargets.size/targets.length),flow:flowWindows.length>0};
 }
 function finishTiming(){
   stopTiming();
-  if(timingSession)timingResult=matchMotion(timingSession.samples,timingSession.targets,timingSession.beat);
+  if(timingSession)timingResult=matchMotion(timingSession.samples,timingSession.targets,timingSession.beat,timingSession.flowWindows);
   timingSession=null;
 }
 function scorePresentation(){
   if(!completedTake)return {level:'practice',cheer:'GREAT EFFORT!',number:'',detail:'Take stopped early',shortTip:'Give it another go!',tip:'Finish the full eight-count to get feedback. Try again when you’re ready.'};
   if(!timingResult||!Number.isFinite(timingResult.percent))return {level:'practice',cheer:'NICE EFFORT!',number:'',detail:'Score unavailable',shortTip:'Keep moving. You’ve got this!',tip:timingResult?.reason||'Motion timing was turned off or could not be measured. Watch your video and try again.'};
   const score=timingResult.percent;
-  return {level:score>=85?'high':score>=60?'mid':'practice',cheer:score>=85?'YOU SMASHED IT!':score>=60?'GREAT JOB!':'GREAT EFFORT!',number:score+'%',detail:timingResult.matched+' of '+timingResult.total+' accents matched',shortTip:score>=85?'SUPER AWESOME!':score>=60?'Keep catching those beats!':'Keep practicing. You’ve got this!',tip:score>=85?'Amazing timing! You caught most of the accents.':score>=60?'Great job! Listen closely and keep sharpening those hits.':'Great job giving it a go! Keep practicing, listen carefully, and try that beat again. You’ve got this!'};
+  return {level:score>=85?'high':score>=60?'mid':'practice',cheer:score>=85?'YOU SMASHED IT!':score>=60?'GREAT JOB!':'GREAT EFFORT!',number:score+'%',detail:timingResult.matched+' of '+timingResult.total+(timingResult.flow?' cues matched':' accents matched'),shortTip:score>=85?'SUPER AWESOME!':score>=60?'Keep catching those beats!':'Keep practicing. You’ve got this!',tip:score>=85?'Amazing timing! You caught most of the accents.':score>=60?'Great job! Listen closely and keep sharpening those hits.':'Great job giving it a go! Keep practicing, listen carefully, and try that beat again. You’ve got this!'};
 }
 function showTiming(){
   const box=$('timingResults'),advice=$('timingAdvice'),p=scorePresentation();box.replaceChildren();advice.replaceChildren();
@@ -240,7 +247,7 @@ function showTiming(){
   if(completedTake){
     const saved=document.createElement('p');saved.textContent=takeScoreEmbedded?'Your saved video includes the branded score reveal at the end.':'Score is displayed in this preview. This device did not support adding the score reveal to the video file.';advice.append(saved);
   }
-  const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. Lighting, camera motion, movement size and device latency affect results.';advice.append(caveat);
+  const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. '+(timingResult?.flow?'Sustained sounds use estimated motion coverage, not fluidity or creativity. ':'')+'Lighting, camera motion, movement size and device latency affect results.';advice.append(caveat);
   advice.hidden=false;
 }
 function completeChallenge(){
@@ -288,8 +295,9 @@ function countVoice(t,index,beat){
   speakVoiceClip(t,chosen,beat);
 }
 function readyVoice(t){
-  const key=battle&&!battle.teamSize?'coach-player-'+(battle.turn+1):'coach-solo';
-  const buffer=loadVoiceClip(key,12000,beatPlayerVoiceData[key]);
+  const isGroup=!!battle?.teamSize;
+  const key=isGroup?'ready'+(battle.turn+1):battle?'coach-player-'+(battle.turn+1):'coach-solo';
+  const buffer=loadVoiceClip(key,12000,isGroup?coachGroupVoiceData[key]:beatPlayerVoiceData[key]);
   speakVoiceClip(t,buffer);
   return buffer.duration+.18;
 }
@@ -301,12 +309,13 @@ function scheduleChallenge(run){
   const start=promptStart+readyVoice(promptStart);
   const moveStart=lead+8+repeatLead;
   const total=moveStart+8;
-  if($('motionOpt').checked)startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat);
+  const flowWindows=pattern.filter(p=>p[3]>0).map(p=>({start:start+(moveStart+p[0])*beat,end:start+(moveStart+p[0]+p[3])*beat}));
+  if($('motionOpt').checked)startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat,flowWindows);
   for(let i=0;i<lead;i++)countVoice(start+i*beat,i,beat);
   for(let i=0;i<repeatLead;i++)countVoice(start+(lead+8+i)*beat,i,beat);
-  for(const [i,type,pitch] of pattern){
-    sound(start+(lead+i)*beat,type,pitch);
-    sound(start+(moveStart+i)*beat,type,pitch);
+  for(const [i,type,pitch,length] of pattern){
+    sound(start+(lead+i)*beat,type,pitch,length?length*beat:undefined);
+    sound(start+(moveStart+i)*beat,type,pitch,length?length*beat:undefined);
   }
   const later=(offset,work)=>timers.push(setTimeout(()=>{
     if(run===recordSequence&&busy&&mediaRecorder?.state==='recording')work();
@@ -411,8 +420,9 @@ $('shareEligibility').onchange=syncUI;
 $('nextRound').onclick=()=>{clearTake();stop();generate();syncUI();say('New round ready! Press Play & Record.');focusPlay();};
 $('advanceLevel').onclick=()=>{if(!completedTake||Number($('level').value)>=8)return;clearTake();$('level').value=String(Number($('level').value)+1);try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}stop();generate();syncUI();say('Level '+$('level').value+' ready! Press Play & Record.');focusPlay();};
 // Local multiplayer: unique timing per player per round, one scored take per player.
-function competitorLabel(index,b=battle){return (b?.teamSize?'Team ':'Player ')+(index+1);}
+function competitorLabel(index,b=battle){return (b?.teamSize?'Group ':'Player ')+(index+1);}
 function battleSetup(value){
+  if(value==='group222')return {players:3,teamSize:2};
   if(value==='team2'||value==='team3')return {players:2,teamSize:Number(value.slice(-1))};
   return {players:Number(value),teamSize:0};
 }
@@ -420,7 +430,7 @@ function winnerIndices(b){const best=Math.max(...b.totals);return b.totals.flatM
 function playChampion(){
   if(!battle?.done||!ctx||!beatOutput)return;
   const result=battle, winners=winnerIndices(result);
-  const key='coach-winner-'+(winners.length>1?'tie':result.teamSize?'team':'player');
+  const key=winners.length>1?'coach-winner-tie':result.teamSize?'group-winner-prefix':'coach-winner-player';
   stop();const celebrationRun=token;
   ctx.resume().then(()=>{
     if(battle!==result||!battle.done||token!==celebrationRun)return;
@@ -432,9 +442,9 @@ function playChampion(){
       g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(.19,at+.018);g.gain.exponentialRampToValueAtTime(.001,at+(i===4?.42:.20));
       osc.connect(g);g.connect(beatOutput);osc.start(at);osc.stop(at+(i===4?.44:.22));nodes.push(osc);
     }
-    const clip=loadVoiceClip(key,12000,coachChampionVoiceData[key]);
+    const clip=loadVoiceClip(key,12000,key==='group-winner-prefix'?coachGroupVoiceData[key]:coachChampionVoiceData[key]);
     const announceStart=start+.95;speakVoiceClip(announceStart,clip);
-    if(winners.length===1){const numberKey='coach-number-'+(winners[0]+1);const number=loadVoiceClip(numberKey,12000,coachChampionNumberData[numberKey]);speakVoiceClip(announceStart+clip.duration+.19,number);}
+    if(winners.length===1){const numberKey=(result.teamSize?'group':'coach-number-')+(winners[0]+1);const data=result.teamSize?coachGroupVoiceData:coachChampionNumberData;const number=loadVoiceClip(numberKey,12000,data[numberKey]);speakVoiceClip(announceStart+clip.duration+.19,number);}
   }).catch(()=>say('Champion! Replay the celebration to hear the announcement.'));
 }
 function drawBattle(){
@@ -468,7 +478,7 @@ function startBattle(){
   if(players===1){say('Solo mode. Press Play & Record to start the challenge.');return;}
   stop();battle={players,teamSize,round:1,turn:0,totals:Array(players).fill(0),done:false,usedTimings:new Set(),previousLevel:$('level').value,previousStyle:$('palette').value};
   $('level').value='1';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate(battle.usedTimings);syncUI();
-  say(competitorLabel(0)+', press Play & Record! '+(teamSize?'Fit your whole team in the camera. Dance together.':'Every player gets a fresh eight-count at the same difficulty.'));
+  say(competitorLabel(0)+', press Play & Record! '+(teamSize?'Fit your whole group in the camera. Dance together.':'Every player gets a fresh eight-count at the same difficulty.'));
 }
 function acceptBattleScore(){
   if(!battle||battle.done||busy||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
@@ -507,7 +517,7 @@ function showAppScreen(screen){
   appScreen=screen;document.body.classList.toggle('game-active',screen==='game');
   for(const id of ['welcome','mode','game']) $(id+'Screen').hidden=id!==screen;
   if(screen==='mode'){$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');}
-  if(screen==='game')$('gameModeLabel').textContent=battle?(battle.teamSize?battle.teamSize+' on '+battle.teamSize+' · Team battle':'Multiplayer · '+battle.players+' players'):'Solo';
+  if(screen==='game')$('gameModeLabel').textContent=battle?(battle.teamSize?Array(battle.players).fill(battle.teamSize).join(' vs ')+' · Group battle':'Multiplayer · '+battle.players+' players'):'Solo';
   const heading=screen==='welcome'?$('welcomeTitle'):screen==='mode'?$('modeTitle'):$('changeMode');
   heading.focus({preventScroll:true});window.scrollTo(0,0);
 }
