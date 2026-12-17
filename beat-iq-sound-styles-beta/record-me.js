@@ -1,0 +1,390 @@
+/* BEAT IQ 623 — local-only Record Me challenge. */
+'use strict';
+let musicCapture, cameraStream, mediaRecorder, capturedStream, takeBlob, takeUrl, brandedTrack, brandFrame=0;
+const challengeCaption='Hear it. Feel it. Move it. And excel in your musicality. #BeatIQ623 #BeatIQChallenge';
+let battle=null;
+let recordSequence=0, busy=false, cameraPending=false, hiddenPage=false, completedTake=false, timingSession=null, timingResult=null, timingFrame=0;
+const controls=['play','next','stop','level','palette','tempo','lead','cameraOn','cameraOff','recordMe','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound'];
+function initBeatOutput(){
+  if(beatOutput)return;
+  beatOutput=ctx.createGain();beatOutput.gain.value=.72;
+  const compressor=ctx.createDynamicsCompressor();
+  beatOutput.connect(compressor);compressor.connect(ctx.destination);
+  if(typeof ctx.createMediaStreamDestination==='function'){
+    musicCapture=ctx.createMediaStreamDestination();compressor.connect(musicCapture);
+  }
+}
+function stage(id){
+  for(const name of ['stepReady','stepListen','stepMove']) $(name).classList.toggle('active',id===name);
+}
+function say(message){$('challengeStatus').textContent=message;}
+function readyCamera(){return !!cameraStream&&cameraStream.getVideoTracks().some(t=>t.readyState==='live');}
+function syncUI(){
+  for(const id of controls) $(id).disabled=busy;
+  for(const id of ['play','next','stop','level','palette','tempo','lead','motionOpt']) $(id).disabled=busy||!!takeBlob;
+  $('cameraOn').disabled=busy||cameraPending||readyCamera()||!!takeBlob;
+  $('cameraOff').disabled=busy||!readyCamera();
+  $('recordMe').disabled=busy||!readyCamera()||!!takeBlob;
+  $('finishTake').hidden=!busy;
+  $('recBadge').hidden=!mediaRecorder||mediaRecorder.state!=='recording';
+  $('takeActions').hidden=!takeBlob||busy;
+  $('shareTake').disabled=busy||!takeBlob||!$('shareEligibility').value;
+  $('advanceLevel').disabled=busy||!takeBlob||!completedTake||Number($('level').value)>=8;
+  $('advanceLevel').textContent=Number($('level').value)>=8?'Super Awesome level reached!':'Next level';
+  $('nextRound').disabled=busy||!takeBlob;
+  updateBattleControls();
+  $('gamePanel').hidden=!battle;
+  $('changeMode').disabled=busy||cameraPending;
+  for(const button of document.querySelectorAll('.guide-open'))button.disabled=busy||cameraPending;
+  $('cameraPreview').hidden=!readyCamera()||!!takeBlob;
+  $('takePreview').hidden=!takeBlob;
+  $('camPlaceholder').hidden=readyCamera()||!!takeBlob;
+}
+function clearTake(){
+  $('takePreview').pause();$('takePreview').removeAttribute('src');$('takePreview').load();
+  if(takeUrl)URL.revokeObjectURL(takeUrl);
+  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;$('timingResults').hidden=true;$('shareEligibility').value='';
+}
+function releaseCamera(){
+  if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());
+  cameraStream=null;$('cameraPreview').srcObject=null;
+}
+async function openCamera(){
+  if(cameraPending||busy||takeBlob)return;
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
+    say('Camera recording needs a supported browser over HTTPS. Try Safari or Chrome.');return;
+  }
+  cameraPending=true;syncUI();say('Allow camera access when asked.');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}},audio:false});
+    if(hiddenPage){stream.getTracks().forEach(t=>t.stop());return;}
+    cameraStream=stream;
+    for(const track of stream.getVideoTracks()) track.addEventListener('ended',()=>{
+      if(cameraStream!==stream)return;
+      if(busy)finishRecording('Camera disconnected.');
+      releaseCamera();syncUI();
+      if(!takeBlob)say('Camera disconnected. Enable camera to try again.');
+    });
+    $('cameraPreview').srcObject=stream;$('cameraPreview').hidden=false;
+    await $('cameraPreview').play().catch(()=>{});
+    say('Ready! Press Record Me. Listen first; then dance to the repeat.');
+  }catch(e){releaseCamera();say('Camera unavailable. Check permissions and try again.');}
+  finally{cameraPending=false;syncUI();}
+}
+function stopBranding(){if(brandFrame)cancelAnimationFrame(brandFrame);brandFrame=0;if(brandedTrack)brandedTrack.stop();brandedTrack=null;}
+function makeBrandedVideoTrack(){
+  const video=$('cameraPreview'),raw=cameraStream.getVideoTracks()[0];
+  try{
+    const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+    if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
+    const c=canvas.getContext('2d');if(!c)return raw;
+    const draw=()=>{
+      c.fillStyle='#101010';c.fillRect(0,0,720,1280);
+      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(720/video.videoWidth,1280/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;c.drawImage(video,(720-w)/2,(1280-h)/2,w,h);}
+      c.fillStyle='rgba(0,0,0,.78)';c.fillRect(0,1140,720,140);
+      c.fillStyle='#dfb84e';c.font='bold 46px system-ui';c.fillText('BEAT IQ 623',32,1200);
+      c.fillStyle='white';c.font='bold 27px system-ui';c.fillText('#BeatIQChallenge',32,1243);
+    };
+    draw();const stream=canvas.captureStream(30);brandedTrack=stream.getVideoTracks()[0];
+    if(!brandedTrack)return raw;
+    const loop=()=>{if(!brandedTrack)return;draw();brandFrame=requestAnimationFrame(loop);};brandFrame=requestAnimationFrame(loop);
+    return brandedTrack;
+  }catch(e){stopBranding();return raw;}
+}
+function selectMime(){
+  if(typeof MediaRecorder.isTypeSupported!=='function')return '';
+  return ['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+}
+function stopGeneratedAudio(){stop();}
+
+// Camera-only motion change estimate. No face recognition, identity, upload or pose grade.
+function stopTiming(){if(timingFrame)cancelAnimationFrame(timingFrame);timingFrame=0;}
+function startTiming(start,end,targets,beat){
+  timingResult=null;stopTiming();
+  if(!$('motionOpt').checked)return;
+  const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;
+  const c=canvas.getContext('2d',{willReadFrequently:true});
+  if(!c)return;
+  timingSession={samples:[],targets,beat,start,end};
+  let previous=null,last=-Infinity;
+  function sample(){
+    if(!timingSession||!busy)return;
+    const now=ctx.currentTime;
+    if(now>end+.15)return;
+    const v=$('cameraPreview');
+    if(now>=start-.25&&now-last>=.028&&v.readyState>=2){
+      last=now;
+      try{
+        c.drawImage(v,0,0,64,48);
+        const data=c.getImageData(0,0,64,48).data;
+        const gray=new Float32Array(data.length/4);
+        for(let i=0;i<gray.length;i++)gray[i]=(data[i*4]+data[i*4+1]+data[i*4+2])/3;
+        if(previous){let sum=0;for(let i=0;i<gray.length;i++)sum+=Math.abs(gray[i]-previous[i]);timingSession.samples.push({t:now,m:sum/gray.length});}
+        previous=gray;
+      }catch(e){timingSession=null;return;}
+    }
+    timingFrame=requestAnimationFrame(sample);
+  }
+  timingFrame=requestAnimationFrame(sample);
+}
+function matchMotion(samples,targets,beat){
+  if(samples.length<20||!targets.length)return {reason:'Not enough camera frames for timing feedback.'};
+  const sorted=samples.map(s=>s.m).sort((a,b)=>a-b);
+  const median=sorted[Math.floor(sorted.length*.5)],max=sorted[sorted.length-1];
+  if(max<2.3||max-median<.8)return {reason:'Not enough distinct motion changes to estimate timing. Try with good lighting and a steady camera.'};
+  const threshold=Math.max(1.8,median+(max-median)*.23);
+  const peaks=samples.filter((s,i)=>i>0&&i<samples.length-1&&s.m>=threshold&&s.m>=samples[i-1].m&&s.m>samples[i+1].m);
+  const accepted=[];
+  for(const p of peaks){const last=accepted[accepted.length-1];if(last&&p.t-last.t<.075){if(p.m>last.m)accepted[accepted.length-1]=p;}else accepted.push(p);}
+  const tolerance=Math.min(.20,beat*.25),edges=[];
+  targets.forEach((t,i)=>accepted.forEach((p,j)=>{const error=Math.abs(p.t-t);if(error<=tolerance)edges.push({i,j,error});}));
+  edges.sort((a,b)=>a.error-b.error);
+  const usedTargets=new Set(),usedPeaks=new Set();
+  for(const edge of edges)if(!usedTargets.has(edge.i)&&!usedPeaks.has(edge.j)){usedTargets.add(edge.i);usedPeaks.add(edge.j);}
+  return {matched:usedTargets.size,total:targets.length,percent:Math.round(100*usedTargets.size/targets.length)};
+}
+function finishTiming(){
+  stopTiming();
+  if(timingSession)timingResult=matchMotion(timingSession.samples,timingSession.targets,timingSession.beat);
+  timingSession=null;
+}
+function showTiming(){
+  const box=$('timingResults');box.replaceChildren();box.hidden=false;
+  const title=document.createElement('strong'),p=document.createElement('p'),tip=document.createElement('p');
+  if(!completedTake){title.textContent='Take stopped early';p.textContent='Finish the full eight-count to get feedback.';tip.textContent='Try again when you’re ready.';}
+  else if(!timingResult||timingResult.reason){
+    title.textContent='Nice effort! No score available.';
+    p.textContent=timingResult?.reason||'Motion timing was turned off or could not be measured.';
+    tip.textContent='Watch your replay and try again, or choose the next round yourself.';
+  }else{
+    const score=timingResult.percent;
+    title.textContent=score>=85?'Great job! '+score+'%':score>=60?'Nice work! '+score+'%':'Keep practicing! '+score+'%';
+    p.textContent=timingResult.matched+' of '+timingResult.total+' musical accents had a nearby movement peak.';
+    tip.textContent=battle?(score>=85?'You caught most of the accents!':score>=60?'Nice timing. Keep listening for every accent.':'Keep listening closely!')+' Review this score, then pass the phone.':score>=85?'You caught most of the accents. Ready for the next level?':score>=60?'Listen once more and sharpen the accents you missed, or try the next round.':'Listen carefully to the sounds, then try the same beat again.';
+  }
+  const caveat=document.createElement('p');caveat.textContent='Experimental motion-timing estimate, not a technique grade. Lighting, camera motion, movement size and device latency affect results.';
+  box.append(title,p,tip,caveat);
+}
+function scheduleChallenge(run){
+  const beat=60/Number($('tempo').value);
+  const lead=$('lead').checked?4:0;
+  const gap=2;
+  const start=ctx.currentTime+.12;
+  const moveStart=lead+8+gap;
+  const total=moveStart+8;
+  if($('motionOpt').checked)startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat);
+  for(let i=0;i<lead;i++)sound(start+i*beat,'click');
+  for(const [i,type,pitch] of pattern){
+    sound(start+(lead+i)*beat,type,pitch);
+    sound(start+(moveStart+i)*beat,type,pitch);
+  }
+  const later=(offset,work)=>timers.push(setTimeout(()=>{
+    if(run===recordSequence&&busy&&mediaRecorder?.state==='recording')work();
+  },Math.max(0,(start+offset*beat-ctx.currentTime)*1000)));
+  stage('stepReady');say('Get ready… the beat is about to start.');
+  for(let i=0;i<lead;i++)later(i,()=>say('Get ready · '+(lead-i)));
+  later(lead,()=>{stage('stepListen');say('LISTEN — remember the sounds.');});
+  for(let i=0;i<8;i++)later(lead+i,()=>highlight(i));
+  later(lead+8,()=>{highlight(-1);say('Your turn in 2…');});
+  later(lead+9,()=>say('Your turn in 1…'));
+  later(moveStart,()=>{stage('stepMove');say('MOVE — match the beat your way!');});
+  for(let i=0;i<8;i++)later(moveStart+i,()=>highlight(i));
+  later(total+.15,()=>{completedTake=true;finishTiming();finishRecording('Great work! Watch your take, save it, or try again.');});
+}
+async function beginRecording(){
+  if(busy||!readyCamera()||takeBlob)return;
+  const run=++recordSequence;completedTake=false;timingResult=null;busy=true;syncUI();stopGeneratedAudio();
+  say('Preparing your beat and camera…');
+  try{
+    ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
+    await ctx.resume();if(run!==recordSequence||!busy)return;
+    initBeatOutput();
+    if(!musicCapture)throw new Error('This browser cannot record the beat audio.');
+    if(!noise){noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.2),ctx.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+    capturedStream=new MediaStream([makeBrandedVideoTrack(),...musicCapture.stream.getAudioTracks()]);
+    if(!capturedStream.getAudioTracks().length)throw new Error('Beat audio is unavailable.');
+    const mime=selectMime();
+    try{mediaRecorder=mime?new MediaRecorder(capturedStream,{mimeType:mime}):new MediaRecorder(capturedStream);}
+    catch(e){mediaRecorder=new MediaRecorder(capturedStream);}
+    const recorder=mediaRecorder;const chunks=[];
+    let finalMessage='Watch your take, save it, or try again.';
+    recorder.addEventListener('dataavailable',e=>{if(e.data.size)chunks.push(e.data);});
+    recorder.addEventListener('error',()=>{finalMessage='Recording encountered an error. Try again.';finishRecording(finalMessage);});
+    recorder.addEventListener('stop',()=>{
+      const type=chunks[0]?.type||recorder.mimeType||mime||'video/webm';
+      if(chunks.length&&run===recordSequence){
+        takeBlob=new Blob(chunks,{type});takeUrl=URL.createObjectURL(takeBlob);
+        $('takePreview').src=takeUrl;releaseCamera();
+        say(recorder.finalMessage||finalMessage);showTiming();
+      }else if(run===recordSequence){say('No video was captured. Please try again.');}
+      if(mediaRecorder===recorder){stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();}
+    });
+    recorder.addEventListener('start',()=>{
+      if(run!==recordSequence||!busy||recorder.state!=='recording')return;
+      syncUI();
+      try{scheduleChallenge(run);}catch(e){finishRecording('Beat could not play. Please try again.');}
+    });
+    recorder.start();
+  }catch(e){
+    stopGeneratedAudio();stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();
+    say('Could not record: '+e.message);
+  }
+}
+function finishRecording(message){
+  stopGeneratedAudio();stopTiming();timingSession=null;
+  const r=mediaRecorder;
+  if(r&&r.state!=='inactive'){r.finalMessage=message;try{r.stop();}catch(e){stopBranding();busy=false;mediaRecorder=null;capturedStream=null;syncUI();say('Recording stopped unexpectedly.');}}
+  else if(!r){recordSequence++;busy=false;syncUI();say(message);}
+  // If inactive already, the pending stop event owns the review state.
+}
+function takeFile(){
+  if(!takeBlob)return null;
+  const ext=takeBlob.type.includes('mp4')?'mp4':'webm';
+  return new File([takeBlob],'BEAT-IQ-623-'+Date.now()+'.'+ext,{type:takeBlob.type});
+}
+function saveVideo(){
+  if(!takeBlob)return;
+  const file=takeFile(),a=document.createElement('a');
+  a.href=takeUrl;a.download=file.name;document.body.append(a);a.click();a.remove();
+  say('Video download requested. Check your device downloads.');
+}
+async function shareVideo(){
+  if(!takeBlob||!$('shareEligibility').value)return;
+  const file=takeFile(),data={files:[file],title:'BEAT IQ 623',text:challengeCaption};
+  if(navigator.share&&navigator.canShare?.({files:[file]})){
+    try{await navigator.share(data);say('Share sheet closed.');}catch(e){if(e.name!=='AbortError')say('Sharing unavailable. Save the video and share manually with permission.');}
+  }else say('Direct video sharing is unavailable here. Save your video and share it manually with permission.');
+}
+$('cameraOn').onclick=openCamera;
+$('cameraOff').onclick=()=>{releaseCamera();syncUI();say('Camera off. Your video stays private.');};
+$('recordMe').onclick=beginRecording;
+$('finishTake').onclick=()=>finishRecording('Recording stopped. Review your take.');
+$('redoTake').onclick=()=>{clearTake();syncUI();openCamera();};
+$('discardTake').onclick=()=>{clearTake();syncUI();say('Take deleted. Enable camera for a new challenge.');};
+$('shareEligibility').onchange=syncUI;
+$('nextRound').onclick=()=>{clearTake();stop();generate();syncUI();say('New round ready! Enable camera, listen, and move.');};
+$('advanceLevel').onclick=()=>{if(!completedTake||Number($('level').value)>=8)return;clearTake();$('level').value=String(Number($('level').value)+1);try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}stop();generate();syncUI();say('Level '+$('level').value+' ready! Enable camera to challenge yourself.');};
+// Local multiplayer: same phrase for every player in a round, one scored take per player.
+function drawBattle(){
+  const info=$('battleInfo'),scores=$('battleScores');
+  info.hidden=!battle;scores.hidden=!battle;scores.replaceChildren();scores.className='battle-board';
+  if(!battle)return;
+  if(battle.done){
+    const best=Math.max(...battle.totals),winners=battle.totals.map((s,i)=>s===best?'Player '+(i+1):null).filter(Boolean);
+    info.textContent=(winners.length>1?'Tie! ':'Winner! ')+winners.join(' & ')+' · '+best+' / 1000 points';
+  }else info.textContent='Round '+battle.round+' of 10 · Player '+(battle.turn+1)+' of '+battle.players;
+  battle.totals.forEach((score,i)=>{const row=document.createElement('div'),name=document.createElement('span'),points=document.createElement('span');name.textContent='Player '+(i+1);points.textContent=score+' pts';if(!battle.done&&i===battle.turn)row.className='current';row.append(name,points);scores.append(row);});
+}
+function updateBattleControls(){
+  const active=!!battle&&!battle.done,valid=completedTake&&Number.isFinite(timingResult?.percent);
+  $('playerCount').disabled=busy||!!battle||!!takeBlob;
+  $('startBattle').disabled=busy||!!battle||!!takeBlob;
+  $('battleStyle').disabled=busy||!!battle||!!takeBlob;
+  $('endBattle').hidden=!battle;$('endBattle').disabled=busy;
+  $('acceptBattle').hidden=!active;$('acceptBattle').disabled=!active||busy||!takeBlob||!valid;
+  if(battle){
+    for(const id of ['level','palette','tempo','lead','next','motionOpt','advanceLevel','nextRound'])$(id).disabled=true;
+    $('advanceLevel').hidden=true;$('nextRound').hidden=true;
+    if(active&&valid){$('redoTake').disabled=true;$('discardTake').disabled=true;}
+    if(battle.done){$('recordMe').disabled=true;$('cameraOn').disabled=true;$('play').disabled=true;}
+  }else{$('advanceLevel').hidden=false;$('nextRound').hidden=false;}
+  drawBattle();
+}
+function startBattle(){
+  const players=Number($('playerCount').value);
+  if(busy||battle||takeBlob)return;
+  if(players===1){say('Solo mode. Enable your camera to play your selected level.');return;}
+  stop();battle={players,round:1,turn:0,totals:Array(players).fill(0),done:false,previousLevel:$('level').value,previousStyle:$('palette').value};
+  $('level').value='1';$('palette').value=$('battleStyle').value;$('motionOpt').checked=true;generate();syncUI();
+  say('Player 1, get ready! The same beat will play for every player in this round.');
+}
+function acceptBattleScore(){
+  if(!battle||battle.done||busy||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
+  battle.totals[battle.turn]+=timingResult.percent;
+  clearTake();stop();
+  if(battle.turn+1<battle.players)battle.turn++;
+  else if(battle.round<10){battle.round++;battle.turn=0;$('level').value=String(Math.min(battle.round,8));generate();}
+  else{battle.done=true;releaseCamera();}
+  syncUI();
+  say(battle.done?'Dance battle complete! Check the final leaderboard.':'Pass the phone to Player '+(battle.turn+1)+'. Review your score before continuing each turn.');
+}
+function endBattle(){
+  if(busy||!battle)return;
+  if(!battle.done&&!window.confirm('End this game and clear the scores?'))return;
+  const prev=battle.previousLevel,previousStyle=battle.previousStyle;battle=null;clearTake();releaseCamera();stop();$('level').value=prev;$('palette').value=previousStyle;generate();syncUI();say('Game ended. Choose solo or start a new battle.');
+}
+$('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
+const priorLevelChange=$('level').onchange;$('level').onchange=()=>{priorLevelChange();if(takeBlob)clearTake();try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}syncUI();};
+$('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
+$('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
+window.addEventListener('pagehide',()=>{hiddenPage=true;if(busy)finishRecording('Recording ended when you left the page.');recordSequence++;releaseCamera();clearTake();stopTiming();stopBranding();});
+window.addEventListener('pageshow',()=>{hiddenPage=false;syncUI();});
+
+// Game entry flow: no camera or narration starts automatically at launch.
+let appScreen='welcome',guideSpeech=null,guideTrigger=null;
+const guideWords='Ready to smash the beats? First, enable your camera and press Record Me. Listen carefully to the sounds for one eight count. When the exact same beat repeats, do your best to move and match every sound. After you finish, check your estimated timing score. Try again or move up a level. If you are playing multiplayer, take turns with the same beat. After ten rounds, the highest total score wins. Have fun!';
+function showAppScreen(screen){
+  appScreen=screen;
+  for(const id of ['welcome','mode','game']) $(id+'Screen').hidden=id!==screen;
+  if(screen==='mode'){$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');}
+  if(screen==='game')$('gameModeLabel').textContent=battle?'Multiplayer · '+battle.players+' players':'Solo';
+  const heading=screen==='welcome'?$('welcomeTitle'):screen==='mode'?$('modeTitle'):$('changeMode');
+  heading.focus({preventScroll:true});window.scrollTo(0,0);
+}
+function returnToModes(){
+  if(busy||cameraPending)return;
+  if(battle){endBattle();if(battle)return;}
+  else{
+    if(takeBlob&&!window.confirm('Leave this game and discard the unsaved video?'))return;
+    clearTake();releaseCamera();stop();syncUI();
+  }
+  showAppScreen('mode');
+}
+function stopGuideVoice(){
+  if('speechSynthesis' in window)window.speechSynthesis.cancel();
+  guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;
+}
+function speakGuide(){
+  stopGuideVoice();
+  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
+    $('guideStatus').textContent='Voice playback is not supported on this device. Read the steps above.';return;
+  }
+  try{
+    const u=new SpeechSynthesisUtterance(guideWords);guideSpeech=u;u.lang='en-US';u.rate=.95;u.pitch=1.05;
+    u.onend=()=>{if(guideSpeech!==u)return;guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;$('guideStatus').textContent='Ready to play!';};
+    u.onerror=()=>{if(guideSpeech!==u)return;guideSpeech=null;$('stopGuide').disabled=true;$('replayGuide').disabled=false;$('guideStatus').textContent='Voice unavailable. You can read the steps above.';};
+    $('stopGuide').disabled=false;$('replayGuide').disabled=true;$('guideStatus').textContent='Playing instructions…';
+    window.speechSynthesis.speak(u);
+  }catch(e){stopGuideVoice();$('guideStatus').textContent='Voice unavailable. Read the steps above.';}
+}
+function openGuide(event){
+  if(busy||cameraPending)return;
+  if(appScreen==='game')stop();
+  guideTrigger=event.currentTarget;
+  const dialog=$('playGuide');
+  if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}
+  else dialog.setAttribute('open','');
+  speakGuide();
+}
+function closeGuide(){
+  stopGuideVoice();$('guideStatus').textContent='';
+  const dialog=$('playGuide');
+  if(typeof dialog.close==='function'){if(dialog.open)dialog.close();}
+  else dialog.removeAttribute('open');
+  if(guideTrigger)guideTrigger.focus();
+}
+$('enterGame').onclick=()=>showAppScreen('mode');
+$('backWelcome').onclick=()=>showAppScreen('welcome');
+$('chooseSolo').onclick=()=>{$('playerCount').value='1';startBattle();showAppScreen('game');};
+$('chooseMulti').onclick=()=>{const opened=!$('multiSetup').hidden;$('multiSetup').hidden=opened;$('chooseMulti').setAttribute('aria-expanded',String(!opened));if(!opened){if(Number($('playerCount').value)<2)$('playerCount').value='2';$('battleStyle').value=$('palette').value;$('playerCount').focus();}};
+$('startBattle').onclick=()=>{if(Number($('playerCount').value)<2)return;startBattle();if(battle)showAppScreen('game');};
+$('changeMode').onclick=returnToModes;$('endBattle').onclick=returnToModes;
+for(const button of document.querySelectorAll('.guide-open'))button.onclick=openGuide;
+$('replayGuide').onclick=speakGuide;
+$('stopGuide').onclick=()=>{stopGuideVoice();$('guideStatus').textContent='Voice stopped.';};
+$('closeGuide').onclick=closeGuide;$('doneGuide').onclick=closeGuide;
+$('playGuide').addEventListener('cancel',e=>{e.preventDefault();closeGuide();});
+$('playGuide').addEventListener('close',()=>{stopGuideVoice();$('guideStatus').textContent='';});
+window.addEventListener('pagehide',stopGuideVoice);
+
+syncUI();
