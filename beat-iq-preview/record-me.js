@@ -265,16 +265,43 @@ function completeChallenge(){
     brandOutro=null;takeScoreEmbedded=false;finishRecording(liveMessage);
   }
 }
+// Voice prompts use the same Web Audio clock and output as the beat. They are included in video audio.
+const spokenVoiceBuffers=new Map();
+function loadVoiceClip(key,rate,data){
+  if(spokenVoiceBuffers.has(key))return spokenVoiceBuffers.get(key);
+  const bytes=atob(data),buf=ctx.createBuffer(1,bytes.length,rate),samples=buf.getChannelData(0);
+  for(let i=0;i<bytes.length;i++){
+    const v=bytes.charCodeAt(i)/127.5-1;
+    samples[i]=Math.sign(v)*Math.expm1(Math.abs(v)*Math.log(256))/255;
+  }
+  spokenVoiceBuffers.set(key,buf);return buf;
+}
+function speakVoiceClip(t,buffer,beatDuration=null){
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=buffer;source.playbackRate.value=beatDuration===null?1:Math.max(1,buffer.duration/(beatDuration*.91));
+  gain.gain.value=.65;source.connect(gain);gain.connect(beatOutput);source.start(t);nodes.push(source);
+}
+function countVoice(t,index,beat){
+  const word=['five','six','seven','eight'][index];
+  speakVoiceClip(t,loadVoiceClip(word,16000,beatCountVoiceData[word]),beat);
+}
+function readyVoice(t){
+  const key=battle?'player-'+['one','two','three','four','five'][battle.turn]:'solo';
+  const buffer=loadVoiceClip(key,12000,beatPlayerVoiceData[key]);
+  speakVoiceClip(t,buffer);
+  return buffer.duration+.18;
+}
 function scheduleChallenge(run){
   const beat=60/Number($('tempo').value);
   const lead=$('lead').checked?4:0;
   const repeatLead=4;
-  const start=ctx.currentTime+.12;
+  const promptStart=ctx.currentTime+.12;
+  const start=promptStart+readyVoice(promptStart);
   const moveStart=lead+8+repeatLead;
   const total=moveStart+8;
   if($('motionOpt').checked)startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat);
-  for(let i=0;i<lead;i++)sound(start+i*beat,'click');
-  for(let i=0;i<repeatLead;i++)sound(start+(lead+8+i)*beat,'click');
+  for(let i=0;i<lead;i++)countVoice(start+i*beat,i,beat);
+  for(let i=0;i<repeatLead;i++)countVoice(start+(lead+8+i)*beat,i,beat);
   for(const [i,type,pitch] of pattern){
     sound(start+(lead+i)*beat,type,pitch);
     sound(start+(moveStart+i)*beat,type,pitch);
@@ -282,7 +309,7 @@ function scheduleChallenge(run){
   const later=(offset,work)=>timers.push(setTimeout(()=>{
     if(run===recordSequence&&busy&&mediaRecorder?.state==='recording')work();
   },Math.max(0,(start+offset*beat-ctx.currentTime)*1000)));
-  stage('stepReady');say('Get ready… the beat is about to start.');
+  stage('stepReady');say(battle?'Player '+(battle.turn+1)+', are you ready?':'Are you ready?');
   for(let i=0;i<lead;i++)later(i,()=>{highlight(4+i);say('Get ready · '+(5+i));});
   later(lead,()=>{stage('stepListen');say('LISTEN — react naturally and remember the sounds. Recording is on.');});
   for(let i=0;i<8;i++)later(lead+i,()=>highlight(i));
@@ -442,10 +469,10 @@ let appScreen='welcome',guideSpeech=[],guideTrigger=null,guideGeneration=0;
 const guideSegments=[
  'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
  'The camera records your reaction while you listen to one eight count.',
- 'After a five, six, seven, eight count-in, the same beat repeats. Match every sound.',
+ 'After a spoken five, six, seven, eight count-in, the same beat repeats. Match every sound.',
  'The camera stops after the second eight count, then you will see your score reveal.',
  'Check your estimated timing score. Try again or move up a level.',
- 'In multiplayer, each player gets a different eight-count at the same difficulty. The highest total after ten rounds wins.',
+ 'In multiplayer, listen for your player number. Each player gets a different eight-count at the same difficulty. The highest total after ten rounds wins.',
  'Have fun! Let’s smash those beats!'
 ];
 function showAppScreen(screen){
