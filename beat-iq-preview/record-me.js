@@ -4,7 +4,7 @@ let musicCapture, cameraStream, mediaRecorder, capturedStream, takeBlob, takeUrl
 const challengeCaption='Hear it. Feel it. Move it. And excel in your musicality. #BeatIQ623 #BeatIQChallenge';
 let battle=null;
 let recordSequence=0, busy=false, cameraPending=false, hiddenPage=false, completedTake=false, timingSession=null, timingResult=null, timingFrame=0;
-const controls=['play','next','stop','level','palette','tempo','lead','cameraOn','cameraOff','recordMe','redoTake','discardTake','saveTake','guardianReview','shareTake','copyCaption','motionOpt','advanceLevel','nextRound'];
+const controls=['play','next','stop','level','palette','tempo','lead','cameraOn','cameraOff','recordMe','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound'];
 function initBeatOutput(){
   if(beatOutput)return;
   beatOutput=ctx.createGain();beatOutput.gain.value=.72;
@@ -28,7 +28,7 @@ function syncUI(){
   $('finishTake').hidden=!busy;
   $('recBadge').hidden=!mediaRecorder||mediaRecorder.state!=='recording';
   $('takeActions').hidden=!takeBlob||busy;
-  $('shareTake').disabled=busy||!takeBlob||!$('guardianReview').checked;
+  $('shareTake').disabled=busy||!takeBlob||!$('shareEligibility').value;
   $('advanceLevel').disabled=busy||!takeBlob||!completedTake||Number($('level').value)>=8;
   $('advanceLevel').textContent=Number($('level').value)>=8?'Master level reached!':'Next level';
   $('nextRound').disabled=busy||!takeBlob;
@@ -40,7 +40,7 @@ function syncUI(){
 function clearTake(){
   $('takePreview').pause();$('takePreview').removeAttribute('src');$('takePreview').load();
   if(takeUrl)URL.revokeObjectURL(takeUrl);
-  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;$('timingResults').hidden=true;$('guardianReview').checked=false;
+  takeUrl=null;takeBlob=null;completedTake=false;timingResult=null;$('timingResults').hidden=true;$('shareEligibility').value='';
 }
 function releaseCamera(){
   if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());
@@ -246,7 +246,7 @@ function saveVideo(){
   say('Video download requested. Check your device downloads.');
 }
 async function shareVideo(){
-  if(!takeBlob||!$('guardianReview').checked)return;
+  if(!takeBlob||!$('shareEligibility').value)return;
   const file=takeFile(),data={files:[file],title:'BEAT IQ 623',text:challengeCaption};
   if(navigator.share&&navigator.canShare?.({files:[file]})){
     try{await navigator.share(data);say('Share sheet closed.');}catch(e){if(e.name!=='AbortError')say('Sharing unavailable. Save the video and share manually with permission.');}
@@ -258,7 +258,7 @@ $('recordMe').onclick=beginRecording;
 $('finishTake').onclick=()=>finishRecording('Recording stopped. Review your take.');
 $('redoTake').onclick=()=>{clearTake();syncUI();openCamera();};
 $('discardTake').onclick=()=>{clearTake();syncUI();say('Take deleted. Enable camera for a new challenge.');};
-$('guardianReview').onchange=syncUI;
+$('shareEligibility').onchange=syncUI;
 $('nextRound').onclick=()=>{clearTake();stop();generate();syncUI();say('New round ready! Enable camera, listen, and move.');};
 $('advanceLevel').onclick=()=>{if(!completedTake||Number($('level').value)>=8)return;clearTake();$('level').value=String(Number($('level').value)+1);try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}stop();generate();syncUI();say('Level '+$('level').value+' ready! Enable camera to challenge yourself.');};
 // Local multiplayer: same phrase for every player in a round, one scored take per player.
@@ -312,7 +312,7 @@ function endBattle(){
 $('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
 const priorLevelChange=$('level').onchange;$('level').onchange=()=>{priorLevelChange();if(takeBlob)clearTake();try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}syncUI();};
 $('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
-$('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing with permission.');}catch(e){say(challengeCaption);}};
+$('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
 window.addEventListener('pagehide',()=>{hiddenPage=true;if(busy)finishRecording('Recording ended when you left the page.');recordSequence++;releaseCamera();clearTake();stopTiming();stopBranding();});
 window.addEventListener('pageshow',()=>{hiddenPage=false;syncUI();});
 syncUI();
