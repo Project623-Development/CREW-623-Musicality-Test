@@ -70,6 +70,7 @@ function syncUI(){
   $('freestyleTrack').hidden = !freestyle;
   $('nextFreestyleTurn').hidden = !freestyle || freestyle.done || !takeBlob || !completedTake || busy;
   drawFreestyleScores();
+  drawFreestyleTakeScore();
   if (freestyle) {
     $('challengeTitle').textContent = 'Freestyle to My Song';
     const scored = freestyle.players > 1;
@@ -518,7 +519,11 @@ async function beginRecording(){
         } else if(!battle&&completedTake){soloAttempted=Math.max(soloAttempted,Number($('level').value));if(soloPassed())soloCompleted=Math.max(soloCompleted,Number($('level').value));archiveSoloTake();}
         say(recorder.finalMessage||finalMessage);if(!freestyle)showTiming();
       }else if(run===recordSequence){releaseCamera();say('No video was captured. Please try again.');}
-      if(mediaRecorder===recorder){stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();}
+      if(mediaRecorder===recorder){
+        stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();
+        const scoreReveal = $('freestyleTakeReveal');
+        if (!hiddenPage && !scoreReveal.hidden) scoreReveal.scrollIntoView({block:'center'});
+      }
     });
     recorder.addEventListener('start',()=>{
       if(run!==recordSequence||!busy||recorder.state!=='recording')return;

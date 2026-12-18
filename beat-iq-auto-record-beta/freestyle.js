@@ -102,6 +102,19 @@ function currentFreestyleScore() {
   return takeBlob && completedTake && Number.isFinite(timingResult?.percent) ? timingResult.percent : null;
 }
 
+function drawFreestyleTakeScore() {
+  const reveal = $('freestyleTakeReveal');
+  const showScore = freestyle?.players > 1 && !freestyle.done && !busy && !!takeBlob && completedTake;
+  reveal.hidden = !showScore;
+  if (!showScore) return;
+  const score = currentFreestyleScore();
+  const label = freestylePlayer()+' · Round '+freestyle.round;
+  const points = score === null ? '' : score+'%';
+  if ($('freestyleTakeLabel').textContent !== label) $('freestyleTakeLabel').textContent = label;
+  if ($('freestyleTakePoints').textContent !== points) $('freestyleTakePoints').textContent = points;
+  $('freestyleTakeUnavailable').hidden = score !== null;
+}
+
 function drawFreestyleScores() {
   const panel = $('freestyleResults');
   const multiplayer = freestyle?.players > 1;
