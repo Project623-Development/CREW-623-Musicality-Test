@@ -32,7 +32,7 @@
   function refresh() {
     const {round, leader} = game;
     get('sightRound').textContent = 'Round '+round+' of 9 · '+moveCount(round)+' moves in one eight-count';
-    const active = stage === 'create' ? leader : stage === 'result' ? 0 : 3 - leader;
+    const active = stage === 'create' ? leader : (stage === 'result' || stage === 'level') ? 0 : 3 - leader;
     for (let player = 1; player <= 2; player++) {
       const panel = get('sightPlayer'+player);
       panel.classList.toggle('is-active', active === player);
@@ -44,6 +44,7 @@
     get('sightWatch').hidden = stage !== 'watch';
     get('sightScore').hidden = stage !== 'score';
     get('sightResult').hidden = stage !== 'result';
+    get('sightLevelUp').hidden = stage !== 'level';
     get('startSightTake').disabled = busy || !landscape.matches;
     get('startSightTake').textContent = stage === 'copy' ? 'Record your copy' : 'Record your sequence';
     get('nextSightTurn').textContent = leader === 1 ? 'Switch roles' : round === 9 ? 'Reveal winner' : 'Next round';
@@ -374,7 +375,17 @@
     if (game.leader === 1) game.leader = 2;
     else if (game.round < rounds.length) {
       game.leader = 1;
+      const previousMoveCount = moveCount(game.round);
       game.round++;
+      const moves = moveCount(game.round);
+      if (moves !== previousMoveCount) {
+        stage = 'level';
+        get('sightLevelMessage').textContent = 'This time, you have to do '+(moves === 6 ? 'six' : 'eight')+' moves in one eight-count.';
+        status('');
+        refresh();
+        get('sightLevelTitle').focus();
+        return;
+      }
     } else {
       const totals = game.scores.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
       const result = totals[0] === totals[1] ? 'It’s a tie!' : 'Player '+(totals[0] > totals[1] ? 1 : 2)+' wins!';
@@ -416,6 +427,14 @@
     recordTake();
   };
   get('nextSightTurn').onclick = advance;
+  get('continueSightLevel').onclick = () => {
+    if (stage !== 'level') return;
+    stage = 'create';
+    get('sightProgress').value = 0;
+    refresh();
+    status('Player 1, create your '+moveCount(game.round)+'-move sequence.');
+    get('startSightTake').focus();
+  };
   reference.onended = () => { if (stage === 'watch') get('copySightTake').disabled = false; };
   get('copySightTake').onclick = () => {
     if (stage !== 'watch') return;
