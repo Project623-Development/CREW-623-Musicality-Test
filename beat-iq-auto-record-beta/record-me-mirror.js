@@ -621,12 +621,12 @@ function galleryFilename(clip){const ext=clip.blob.type.includes('mp4')?'mp4':'w
 // Build an uncompressed local ZIP. Videos remain separate original files within a single download.
 const zipCRCtable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let i=0;i<8;i++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);return c>>>0;});
 function zipCRC32(bytes){let crc=0xffffffff;for(let i=0;i<bytes.length;i++)crc=zipCRCtable[(crc^bytes[i])&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
-async function makeSelectedZip(clips,onProgress=()=>{}){
+async function makeSelectedZip(clips,onProgress=()=>{},filename=galleryFilename){
  const encoder=new TextEncoder(),parts=[],central=[];let offset=0,centralSize=0;
  if(!clips.length||clips.length>65535||clips.reduce((n,c)=>n+c.blob.size+512,0)>=0xffffffff)throw Error('Select a smaller batch of videos.');
  const now=new Date(),date=((Math.max(1980,Math.min(2107,now.getFullYear()))-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(),time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
  for(let i=0;i<clips.length;i++){
-  const clip=clips[i],name=encoder.encode(galleryFilename(clip)),size=clip.blob.size,crc=zipCRC32(new Uint8Array(await clip.blob.arrayBuffer()));
+  const clip=clips[i],name=encoder.encode(filename(clip)),size=clip.blob.size,crc=zipCRC32(new Uint8Array(await clip.blob.arrayBuffer()));
   const local=new Uint8Array(30+name.length),l=new DataView(local.buffer);
   l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x800,true);l.setUint16(10,time,true);l.setUint16(12,date,true);l.setUint32(14,crc,true);l.setUint32(18,size,true);l.setUint32(22,size,true);l.setUint16(26,name.length,true);local.set(name,30);
   parts.push(local,clip.blob);
@@ -778,10 +778,18 @@ function playChampion(){
   const isGroup = Boolean(result.teamSize);
   const totals = freestyleResult ? freestyleScoreSummary(result.rounds, result.players).totals : result.totals;
   const winners = winnerIndices({totals});
+  playWinnerCelebration({
+    winners, isGroup, hasRecordings: galleryClips.length > 0,
+    isCurrent: () => (freestyleResult ? freestyle : battle) === result && result.done,
+    onError: () => say('Champion! Replay the celebration to hear the announcement.')
+  });
+}
+function playWinnerCelebration({winners, isGroup = false, hasRecordings, isCurrent, onError}){
+  if (!winners.length || !ctx || !beatOutput) return;
   const key = winners.length > 1 ? 'coach-winner-tie' : isGroup ? 'group-winner-prefix' : 'coach-winner-player';
   stop();const celebrationRun=token;
   ctx.resume().then(()=>{
-    if ((freestyleResult ? freestyle : battle) !== result || !result.done || token !== celebrationRun) return;
+    if (!isCurrent() || token !== celebrationRun) return;
     const start=ctx.currentTime+.08;
     // Original arcade victory flourish, no external music.
     for(const [i,hz] of [523.25,659.25,783.99,1046.50,1318.51].entries()){
@@ -794,8 +802,8 @@ function playChampion(){
     const announceStart=start+.95;speakVoiceClip(announceStart,clip);
     let reminderStart=announceStart+clip.duration+.38;
     if(winners.length===1){const numberKey=(isGroup?'group':'coach-number-')+(winners[0]+1);const data=isGroup?coachGroupVoiceData:coachChampionNumberData;const number=loadVoiceClip(numberKey,12000,data[numberKey]);const numberStart=announceStart+clip.duration+.19;speakVoiceClip(numberStart,number);reminderStart=numberStart+number.duration+.38;}
-    if(galleryClips.length){const reminder=loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder);speakVoiceClip(reminderStart,reminder);}
-  }).catch(()=>say('Champion! Replay the celebration to hear the announcement.'));
+    if(hasRecordings){const reminder=loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder);speakVoiceClip(reminderStart,reminder);}
+  }).catch(() => { if (isCurrent() && token === celebrationRun) onError(); });
 }
 function drawBattle(){
   const info=$('battleInfo'),scores=$('battleScores');
