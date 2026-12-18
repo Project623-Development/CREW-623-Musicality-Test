@@ -167,7 +167,7 @@
     return active < 4 ? null : Math.round(100 * similarity / active);
   }
 
-  function reviewTake(blob, motion, embedded) {
+  function reviewTake(blob, motion, mirrored) {
     if (stage === 'create') {
       if (!blob?.size || comparison(motion, motion) === null) {
         status('The camera needs more visible movement. Improve the lighting and record the sequence again.');
@@ -175,6 +175,7 @@
       }
       clearReference();
       clipUrl = URL.createObjectURL(blob);
+      reference.classList.toggle('is-unmirrored', !mirrored);
       reference.src = clipUrl;
       game.reference = motion;
       stage = 'replay';
@@ -193,16 +194,17 @@
         clearCopy();
         const copyUrl = URL.createObjectURL(blob);
         const video = get('sightCopyPreview');
+        video.classList.toggle('is-unmirrored', !mirrored);
         video.src = copyUrl;
         video.hidden = false;
         const save = get('sightSaveCopy');
         save.href = copyUrl;
         save.download = 'BEAT-IQ-623-Sight-Round-'+game.round+'-Player-'+(3 - game.leader)+(blob.type.includes('mp4') ? '.mp4' : '.webm');
-        save.textContent = embedded ? 'Save score and reaction video' : 'Save reaction video';
+        save.textContent = mirrored ? 'Save score and reaction video' : 'Save reaction video';
         save.hidden = false;
         game.recordings.push({url: copyUrl, filename: save.download, label: 'Round '+game.round+' · Player '+(3 - game.leader)});
       }
-      status(embedded ? 'Copy complete. Your score and reaction are in the video.' : 'Copy complete. The score is shown here. This recording could not embed it.');
+      status(mirrored ? 'Copy complete. Your score and reaction are in the video.' : 'Copy complete. The score is shown here. This browser could not embed the score or mirror the saved video.');
     }
     refresh();
     if (stage === 'score') get('sightScoreTitle').focus();
@@ -235,7 +237,7 @@
     reactionContext.fillRect(0, 0, w, h);
     const scale = Math.min(w / preview.videoWidth, h / preview.videoHeight);
     const width = preview.videoWidth * scale, height = preview.videoHeight * scale;
-    reactionContext.drawImage(preview, (w - width) / 2, (h - height) / 2, width, height);
+    drawCameraImage(reactionContext, preview, {x:(w-width)/2, y:(h-height)/2, w:width, h:height}, true);
     if (value === null) return;
     reactionContext.save();
     reactionContext.translate(w / 2, h * .76);
@@ -290,7 +292,7 @@
       const {clicks, begins} = scheduleReady(player);
       const ends = begins + phraseMs / 1000;
       const finishAt = ends + (creating ? 0 : 3);
-      if (!creating && reactionContext && typeof reaction.captureStream === 'function') {
+      if (reactionContext && typeof reaction.captureStream === 'function') {
         try {
           reaction.width = 640;
           reaction.height = 360;
@@ -310,7 +312,7 @@
         recorder = null;
         closeCamera();
         busy = false;
-        reviewTake(chunks.length ? new Blob(chunks, {type: localRecorder.mimeType || chunks[0].type}) : null, motion, usingCanvas && score !== null);
+        reviewTake(chunks.length ? new Blob(chunks, {type: localRecorder.mimeType || chunks[0].type}) : null, motion, usingCanvas);
         refresh();
       };
       const interrupt = () => {
