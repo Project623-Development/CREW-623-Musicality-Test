@@ -68,9 +68,16 @@ function syncUI(){
   $('countdownMode').disabled=$('changeMode').disabled;
   for(const button of document.querySelectorAll('.guide-open'))button.disabled=busy||cameraPending||startingPlay;
   $('freestyleTrack').hidden = !freestyle;
-  $('nextFreestyleTurn').hidden = !freestyle || !takeBlob || !completedTake || busy;
+  $('nextFreestyleTurn').hidden = !freestyle || freestyle.done || !takeBlob || !completedTake || busy;
+  drawFreestyleScores();
   if (freestyle) {
     $('challengeTitle').textContent = 'Freestyle to My Song';
+    const scored = freestyle.players > 1;
+    const lastPlayer = freestyle.player === freestyle.players;
+    $('nextFreestyleTurn').disabled = scored && currentFreestyleScore() === null;
+    $('nextFreestyleTurn').textContent = !lastPlayer ? 'Next player' :
+      scored && freestyle.round === freestyle.plannedRounds ? 'Reveal winner' : 'Next round';
+    $('recordChallenge').hidden = freestyle.done;
     $('freestyleTrack').textContent = freestyleTurnLabel() + ' · ' + freestyle.phraseBeats / 8 + ' eight-counts · ' + freestyle.name;
     $('soloLevel').hidden = true;
     $('soloPassHint').hidden = true;
@@ -284,7 +291,7 @@ function stopGeneratedAudio(){stop();}
 function stopTiming(){if(timingFrame)cancelAnimationFrame(timingFrame);timingFrame=0;}
 function startTiming(start,end,targets,beat,flowWindows=[]){
   timingResult=null;stopTiming();
-  if(!$('motionOpt').checked)return;
+  if (!(freestyle?.players > 1) && !$('motionOpt').checked) return;
   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;
   const c=canvas.getContext('2d',{willReadFrequently:true});
   if(!c)return;
@@ -433,7 +440,11 @@ function scheduleChallenge(run){
   const start = promptStart + (announceReady ? readyVoice(promptStart) : 0);
   const moveStart = lead + phraseBeats + repeatLead;
   const total = moveStart + phraseBeats;
-  if (!freestyle && $('motionOpt').checked) {
+  if (freestyle?.players > 1) {
+    const danceStart = start + moveStart * beat;
+    const beats = Array.from({length: phraseBeats}, (_, index) => danceStart + index * beat);
+    startTiming(danceStart, start + total * beat, beats, beat);
+  } else if (!freestyle && $('motionOpt').checked) {
     const flowWindows=pattern.filter(p=>p[3]>0).map(p=>({start:start+(moveStart+p[0])*beat,end:start+(moveStart+p[0]+p[3])*beat}));
     startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat,flowWindows);
   }
@@ -459,7 +470,7 @@ function scheduleChallenge(run){
   later(total+.15,completeChallenge);
 }
 async function playAndRecord(){
-  if(busy||startingPlay||cameraPending||takeBlob||(battle&&battle.done)||(!battle&&soloFinished))return;
+  if(busy||startingPlay||cameraPending||takeBlob||(battle&&battle.done)||(!battle&&soloFinished)||freestyle?.done)return;
   const run=++playSequence;startingPlay=true;syncUI();say('Starting camera and preparing the beat…');
   try{
     ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
@@ -502,7 +513,7 @@ async function beginRecording(){
         $('takePreview').src=takeUrl;releaseCamera();
         if (freestyle && completedTake) {
           galleryClips.push({id: ++gallerySequence, freestyle: true, label: freestylePlayer(), round: freestyle.round,
-            attempt: ++freestyle.attempt, logo: takeLogoEmbedded, blob: takeBlob});
+            attempt: ++freestyle.attempt, score: timingResult?.percent, logo: takeLogoEmbedded, blob: takeBlob});
           renderGallery();
         } else if(!battle&&completedTake){soloAttempted=Math.max(soloAttempted,Number($('level').value));if(soloPassed())soloCompleted=Math.max(soloCompleted,Number($('level').value));archiveSoloTake();}
         say(recorder.finalMessage||finalMessage);if(!freestyle)showTiming();
@@ -530,7 +541,7 @@ function finishRecording(message){
 }
 // Session-only clip gallery. No upload, database, or persistent browser storage.
 let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null,galleryCurrentId=null,galleryZipBlob=null,galleryZipSignature='',galleryZipBuilding=false,galleryZipGeneration=0;
-function galleryReady(){return freestyle ? galleryClips.length > 0 : battle ? !!battle.done : soloFinished;}
+function galleryReady(){return freestyle ? freestyle.done || galleryClips.length > 0 : battle ? !!battle.done : soloFinished;}
 function galleryClipTitle(clip){if (clip.freestyle) return 'Freestyle · '+clip.label+' · Round '+clip.round+' · Take '+clip.attempt;return clip.solo?'Level '+clip.level+' · Attempt '+clip.attempt:clip.label+' · Round '+clip.round;}
 function clearGalleryPreview(){
   const video=$('galleryPreview');video.pause();video.removeAttribute('src');video.load();video.hidden=true;
@@ -549,7 +560,8 @@ function updateGallerySelection(){
 function renderGallery(){
   const list=$('galleryList');list.replaceChildren();
   $('videoGallery').hidden=!galleryReady();
-  $('galleryIntro').textContent=freestyle?'Your freestyle recordings are ready to save.':battle?'Champion revealed! Choose your favorite recordings to save.':'Your solo challenge recordings are ready! Choose your favorite attempts to save.';
+  $('galleryEndGame').hidden = freestyle?.players > 1 && !freestyle.done;
+  $('galleryIntro').textContent=freestyle ? (freestyle.done ? 'Save your recordings here before you finish and end the game.' : 'Your freestyle recordings are ready to save.') :battle?'Champion revealed! Choose your favorite recordings to save.':'Your solo challenge recordings are ready! Choose your favorite attempts to save.';
   const picker=$('galleryPicker');picker.replaceChildren();
   if(!galleryReady()){galleryCurrentId=null;picker.disabled=true;updateGallerySelection();return;}
   $('viewAchievementVideos').disabled = !galleryClips.length;
@@ -645,6 +657,9 @@ async function shareGalleryClip(clip){
 $('galleryShareEligibility').onchange=renderGallery;
 $('galleryPicker').onchange=()=>{const id=Number($('galleryPicker').value);if(galleryClips.some(c=>c.id===id)){clearGalleryPreview();galleryCurrentId=id;renderGallery();}};
 $('nextFreestyleTurn').onclick=nextFreestyleTurn;
+$('finishFreestyleEarly').onclick=finishFreestyleEarly;
+$('freestylePlayers').onchange=updateFreestyleRoundsInput;
+updateFreestyleRoundsInput();
 $('galleryEndGame').onclick=()=>{if(galleryReady())returnToModes();};
 function removeGalleryClip(clip){
   if(!window.confirm('Remove this temporary video from the gallery? Save a copy first if you want to keep it.'))return;
