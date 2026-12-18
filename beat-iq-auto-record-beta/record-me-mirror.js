@@ -530,6 +530,7 @@ function renderGallery(){
   $('galleryIntro').textContent=battle?'Champion revealed! Choose your favorite recordings to save.':'Your solo challenge recordings are ready! Choose your favorite attempts to save.';
   const picker=$('galleryPicker');picker.replaceChildren();
   if(!galleryReady()){galleryCurrentId=null;picker.disabled=true;updateGallerySelection();return;}
+  $('viewAchievementVideos').disabled = !galleryClips.length;
   $('galleryCount').textContent=galleryClips.length+' video'+(galleryClips.length===1?'':'s')+' available';
   picker.disabled=!galleryClips.length;
   if(!galleryClips.some(c=>c.id===galleryCurrentId))galleryCurrentId=galleryClips[0]?.id??null;
@@ -681,6 +682,12 @@ function drawSoloAchievement(){
 function finishSolo(){if(battle||busy||startingPlay||cameraPending||!soloAttempted||soloFinished)return;archiveSoloTake();soloFinished=true;stop();releaseCamera();clearTake();$('soloCongratulations').textContent=soloCompleted?'Congratulations! You cleared Level '+soloCompleted+'!':'Great effort! You reached Level '+soloAttempted+'. Keep practicing!';$('soloRunSummary').textContent='Started at Level '+soloStartedAt+' · Highest level reached: '+soloHighestReached()+' · '+soloClearedCount()+' cleared this run';drawSoloAchievement();syncUI();renderGallery();say('Amazing work! Scroll below your achievement to save your videos before you leave.');$('soloResult').scrollIntoView({block:'start'});if(galleryClips.length&&ctx&&beatOutput){const reminderToken=token;ctx.resume().then(()=>{if(!soloFinished||token!==reminderToken)return;const reminder=loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder);speakVoiceClip(ctx.currentTime+.1,reminder);}).catch(()=>{});}}
 function achievementFile(){return new Promise(resolve=>$('achievementCard').toBlob(blob=>resolve(blob?new File([blob],'BEAT-IQ-623-Start-'+soloStartedAt+'-Level-'+(soloCompleted||soloAttempted)+'.png',{type:'image/png'}):null),'image/png'));}
 $('finishSolo').onclick=finishSolo;
+$('viewAchievementVideos').onclick = () => {
+  const gallery = $('videoGallery');
+  if (gallery.hidden || !galleryClips.length) return;
+  gallery.scrollIntoView({block: 'start'});
+  $('galleryPicker').focus({preventScroll: true});
+};
 $('saveAchievement').onclick=async()=>{const file=await achievementFile();if(!file)return;const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);};
 $('achievementEligibility').onchange=()=>{$('shareAchievement').disabled=!$('achievementEligibility').value;};
 $('shareAchievement').onclick=async()=>{if(!$('achievementEligibility').value)return;const file=await achievementFile();if(!file)return;const data={files:[file],title:'BEAT IQ 623',text:'I started at Level '+soloStartedAt+', reached Level '+soloHighestReached()+', and cleared '+soloClearedCount()+' level(s) this run in BEAT IQ 623! #BeatIQ623 #BeatIQChallenge'};if(navigator.share&&navigator.canShare?.({files:[file]})){try{await navigator.share(data)}catch(e){if(e.name!=='AbortError')say('Save your achievement and share it from your device.');}}else say('Save your achievement and share it from your device.');};
@@ -796,8 +803,21 @@ $('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
 $('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
 window.addEventListener('beforeunload',e=>{if(galleryClips.length||takeBlob){e.preventDefault();e.returnValue='';}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(busy&&mediaRecorder?.state==='recording'){completedTake=false;takeScoreEmbedded=false;finishRecording('Recording paused because the game was no longer visible. Keep the game open and try again.');}else if(!busy&&readyCamera()){releaseCamera();syncUI();}});
-window.addEventListener('pagehide',()=>{hiddenPage=true;playSequence++;if(busy)finishRecording('Recording ended when you left the page.');recordSequence++;releaseCamera();clearTake();clearGallery();stopTiming();stopBranding();});
-window.addEventListener('pageshow',()=>{hiddenPage=false;syncUI();});
+window.addEventListener('pagehide', () => {
+  hiddenPage = true;
+  playSequence++;
+  if (busy) finishRecording('Recording ended when you left the page.');
+  recordSequence++;
+  releaseCamera();
+  // Safari can restore this page after handing off a download. Keep its session recordings.
+  stopTiming();
+  stopBranding();
+});
+window.addEventListener('pageshow', () => {
+  hiddenPage = false;
+  syncUI();
+  if (galleryReady()) renderGallery();
+});
 
 // Game entry flow: no camera or narration starts automatically at launch.
 let appScreen='welcome',guideSpeech=[],guideTrigger=null,guideGeneration=0;
