@@ -9,13 +9,16 @@
   const cells = gridWidth * gridHeight;
   const sampleMs = 75;
   const rounds = [4, 4, 4, 6, 6, 6, 8, 8, 8];
+  const landscape = window.matchMedia('(orientation: landscape)');
+  const reaction = get('sightReaction');
+  const reactionContext = reaction.getContext('2d');
   const preview = get('sightCamera');
   const reference = get('sightReference');
   const sampler = document.createElement('canvas');
   sampler.width = gridWidth;
   sampler.height = gridHeight;
   const pixels = sampler.getContext('2d', {willReadFrequently: true});
-  let game, stream, recorder, clipUrl, generation = 0, frameId;
+  let game, stream, recorder, canvasTrack, clipUrl, generation = 0, frameId;
   let stage = 'create', busy = false;
 
   function status(message) {
@@ -29,16 +32,48 @@
   function refresh() {
     const {round, leader} = game;
     get('sightRound').textContent = 'Round '+round+' of 9 · '+moveCount(round)+' moves in one eight-count';
+    const active = stage === 'create' ? leader : (stage === 'result' || stage === 'level') ? 0 : 3 - leader;
+    for (let player = 1; player <= 2; player++) {
+      const panel = get('sightPlayer'+player);
+      panel.classList.toggle('is-active', active === player);
+      if (active === player && get('sightTurn').parentElement !== panel) panel.append(get('sightTurn'));
+    }
+    get('sightTurn').hidden = !active;
+    get('sightRotate').hidden = landscape.matches || stage === 'result';
     get('sightCapture').hidden = stage !== 'create' && stage !== 'copy';
     get('sightWatch').hidden = stage !== 'watch';
     get('sightScore').hidden = stage !== 'score';
     get('sightResult').hidden = stage !== 'result';
-    get('startSightTake').disabled = busy;
+    get('sightLevelUp').hidden = stage !== 'level';
+    get('startSightTake').disabled = busy || !landscape.matches;
     get('startSightTake').textContent = stage === 'copy' ? 'Record your copy' : 'Record your sequence';
     get('nextSightTurn').textContent = leader === 1 ? 'Switch roles' : round === 9 ? 'Reveal winner' : 'Next round';
   }
 
+  function clearCopy() {
+    const video = get('sightCopyPreview');
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.hidden = true;
+    const save = get('sightSaveCopy');
+    save.removeAttribute('href');
+    save.hidden = true;
+
+  }
+
+  function releaseRecordings() {
+    if (game) game.recordings.forEach(clip => URL.revokeObjectURL(clip.url));
+    get('sightDownloads').replaceChildren();
+    get('sightRecordings').hidden = true;
+  }
+
   function closeCamera() {
+    if (canvasTrack) canvasTrack.stop();
+    canvasTrack = null;
+    reaction.hidden = true;
+    preview.hidden = false;
+    get('sightLiveScore').hidden = true;
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
     preview.srcObject = null;
@@ -55,6 +90,7 @@
   function cancelCapture() {
     generation++;
     cancelAnimationFrame(frameId);
+    stop();
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     recorder = null;
     closeCamera();
@@ -64,7 +100,9 @@
   function startGame() {
     cancelCapture();
     clearReference();
-    game = {round: 1, leader: 1, reference: null, scores: rounds.map(() => [null, null])};
+    clearCopy();
+    releaseRecordings();
+    game = {round: 1, leader: 1, reference: null, scores: rounds.map(() => [null, null]), recordings: []};
     stage = 'create';
     refresh();
     status('Player 1, create your sequence. Keep your whole body in frame. Both players should use the same camera position.');
@@ -83,6 +121,8 @@
       !window.confirm('Leave this battle and clear its scores?')) return;
     cancelCapture();
     clearReference();
+    clearCopy();
+    releaseRecordings();
     game = null;
     get('sightScreen').hidden = true;
     showAppScreen('mode');
@@ -123,7 +163,7 @@
     return active < 4 ? null : Math.round(100 * similarity / active);
   }
 
-  function reviewTake(blob, motion) {
+  function reviewTake(blob, motion, embedded) {
     if (stage === 'create') {
       if (!blob?.size || comparison(motion, motion) === null) {
         status('The camera needs more visible movement. Improve the lighting and record the sequence again.');
@@ -146,25 +186,82 @@
       stage = 'score';
       get('sightScoreTitle').textContent = 'Player '+(3 - game.leader)+' · Round '+game.round;
       get('sightPoints').textContent = score+'%';
-      status('Copy complete.');
+      if (blob?.size) {
+        clearCopy();
+        const copyUrl = URL.createObjectURL(blob);
+        const video = get('sightCopyPreview');
+        video.src = copyUrl;
+        video.hidden = false;
+        const save = get('sightSaveCopy');
+        save.href = copyUrl;
+        save.download = 'BEAT-IQ-623-Sight-Round-'+game.round+'-Player-'+(3 - game.leader)+(blob.type.includes('mp4') ? '.mp4' : '.webm');
+        save.textContent = embedded ? 'Save score and reaction video' : 'Save reaction video';
+        save.hidden = false;
+        game.recordings.push({url: copyUrl, filename: save.download, label: 'Round '+game.round+' · Player '+(3 - game.leader)});
+      }
+      status(embedded ? 'Copy complete. Your score and reaction are in the video.' : 'Copy complete. The score is shown here. This recording could not embed it.');
     }
     refresh();
     if (stage === 'score') get('sightScoreTitle').focus();
     else reference.focus();
   }
 
+  function scheduleReady(player) {
+    stop();
+    initBeatOutput();
+    const key = 'coach-player-'+player;
+    const clip = loadVoiceClip(key, 12000, beatPlayerVoiceData[key]);
+    const ready = ctx.currentTime + .12;
+    speakVoiceClip(ready, clip);
+    const clicks = ready + clip.duration + .18;
+    for (let index = 0; index < 4; index++) sound(clicks + index * beatMs / 1000, 'click');
+    return {clicks, begins: clicks + 4 * beatMs / 1000};
+  }
+
+  function drawReaction(value, elapsed) {
+    const w = reaction.width, h = reaction.height;
+    reactionContext.fillStyle = '#090910';
+    reactionContext.fillRect(0, 0, w, h);
+    const scale = Math.min(w / preview.videoWidth, h / preview.videoHeight);
+    const width = preview.videoWidth * scale, height = preview.videoHeight * scale;
+    reactionContext.drawImage(preview, (w - width) / 2, (h - height) / 2, width, height);
+    if (value === null) return;
+    reactionContext.save();
+    reactionContext.translate(w / 2, h * .76);
+    const pop = Math.min(1, .65 + elapsed / .7);
+    reactionContext.scale(pop, pop);
+    reactionContext.fillStyle = '#100b20e6';
+    reactionContext.fillRect(-135, -42, 270, 116);
+    reactionContext.textAlign = 'center';
+    reactionContext.fillStyle = '#fff4d0';
+    reactionContext.font = 'bold 19px system-ui';
+    reactionContext.fillText('PLAYER '+(3 - game.leader)+' · ROUND '+game.round, 0, -13);
+    reactionContext.font = 'italic 900 64px system-ui';
+    reactionContext.lineWidth = 5;
+    reactionContext.strokeStyle = '#492107';
+    reactionContext.strokeText(value+'%', 0, 53);
+    reactionContext.shadowColor = '#ffaf38';
+    reactionContext.shadowBlur = 19;
+    reactionContext.fillStyle = '#ffe17a';
+    reactionContext.fillText(value+'%', 0, 53);
+    reactionContext.restore();
+  }
+
   async function recordTake() {
-    if (busy || (stage !== 'create' && stage !== 'copy')) return;
+    if (!landscape.matches || busy || (stage !== 'create' && stage !== 'copy')) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function' || !pixels) {
       status('Camera recording is unavailable here. Open the game in Safari or Chrome over HTTPS.');
       return;
     }
     const run = ++generation;
     const creating = stage === 'create';
+    const player = creating ? game.leader : 3 - game.leader;
     busy = true;
     refresh();
     status('Allow camera access and get into position.');
     try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const audioReady = ctx.resume().then(() => true, () => false);
       const camera = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
       if (generation !== run) {
         camera.getTracks().forEach(track => track.stop());
@@ -173,76 +270,122 @@
       stream = camera;
       preview.srcObject = stream;
       await preview.play();
+      if (!await audioReady) throw Error('Audio unavailable');
       if (generation !== run) return;
+      if (!landscape.matches) throw Error('Landscape required');
       const motion = Array(Math.ceil(phraseMs / sampleMs)).fill(null);
-      let previous, lastSlot = -1;
+      let previous, lastSlot = -1, finished = false, measured = false, score = null;
       const chunks = [];
-      let finished = false;
-      let localRecorder = null;
+      const {clicks, begins} = scheduleReady(player);
+      const ends = begins + phraseMs / 1000;
+      const finishAt = ends + (creating ? 0 : 3);
+      if (!creating && reactionContext && typeof reaction.captureStream === 'function') {
+        try {
+          reaction.width = 640;
+          reaction.height = 360;
+          drawReaction(null, 0);
+          canvasTrack = reaction.captureStream(30).getVideoTracks()[0];
+        } catch {
+          canvasTrack = null;
+        }
+      }
+      const usingCanvas = Boolean(canvasTrack);
+      reaction.hidden = !usingCanvas;
+      preview.hidden = usingCanvas;
+      const tracks = [canvasTrack || stream.getVideoTracks()[0], ...(musicCapture?.stream.getAudioTracks() ?? [])];
+      const localRecorder = new MediaRecorder(new MediaStream(tracks));
+      recorder = localRecorder;
       const finishTake = () => {
-        if (generation !== run) return;
-        localRecorder = null;
         recorder = null;
         closeCamera();
         busy = false;
-        reviewTake(chunks.length ? new Blob(chunks, {type: chunks[0].type}) : null, motion);
+        reviewTake(chunks.length ? new Blob(chunks, {type: localRecorder.mimeType || chunks[0].type}) : null, motion, usingCanvas && score !== null);
         refresh();
       };
-      if (creating) {
-        localRecorder = new MediaRecorder(stream);
-        recorder = localRecorder;
-        localRecorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-        localRecorder.onstop = () => {
-          if (finished) finishTake();
-          else if (run === generation) {
-            cancelCapture();
-            refresh();
-            status('The camera stopped before the eight-count. Try again.');
-          }
-        };
-      }
-      const begins = performance.now() + 3 * beatMs;
-      const ends = begins + phraseMs;
-      const tick = now => {
+      const interrupt = () => {
+        if (run !== generation) return;
+        cancelCapture();
+        refresh();
+        status('The camera was interrupted. Check permissions and try again.');
+      };
+      localRecorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      localRecorder.onerror = interrupt;
+      localRecorder.onstop = () => {
+        if (run !== generation) return;
+        if (finished) finishTake();
+        else interrupt();
+      };
+      status('Player '+player+', are you ready?');
+      const tick = () => {
         if (generation !== run) return;
-        if (now < begins) {
-          status('Ready in '+Math.ceil((begins - now) / beatMs)+'…');
-        } else if (now < ends) {
-          if (localRecorder?.state === 'inactive') localRecorder.start();
-          const elapsed = now - begins;
-          const slot = Math.floor(elapsed / sampleMs);
-          get('sightProgress').value = Math.min(8, elapsed / beatMs + 1);
-          status('Count '+(Math.floor(elapsed / beatMs) + 1)+' of 8');
-          if (slot !== lastSlot && preview.readyState >= 2 && preview.videoWidth) {
-            const current = readFrame();
-            if (previous) motion[slot] = current.map((value, index) => Math.abs(value - previous[index]));
-            previous = current;
-            lastSlot = slot;
+        try {
+          const now = ctx.currentTime;
+          if (canvasTrack) drawReaction(score, now - ends);
+          if (now < begins) {
+            if (now >= clicks) status('Get ready · '+Math.min(4, Math.floor((now - clicks) * 1000 / beatMs) + 1));
+          } else if (now < ends) {
+            if (localRecorder.state === 'inactive') localRecorder.start();
+            const elapsed = (now - begins) * 1000;
+            const slot = Math.floor(elapsed / sampleMs);
+            get('sightProgress').value = Math.min(8, elapsed / beatMs + 1);
+            status('Count '+(Math.floor(elapsed / beatMs) + 1)+' of 8');
+            if (slot !== lastSlot && preview.readyState >= 2 && preview.videoWidth) {
+              const current = readFrame();
+              if (previous) motion[slot] = current.map((value, index) => Math.abs(value - previous[index]));
+              previous = current;
+              lastSlot = slot;
+            }
+          } else {
+            if (!creating && !measured) {
+              measured = true;
+              score = comparison(game.reference, motion);
+              if (score !== null) {
+                status('Player '+player+' scored '+score+'%');
+                if (!canvasTrack) {
+                  get('sightLiveScore').textContent = score+'%';
+                  get('sightLiveScore').hidden = false;
+                }
+              }
+            }
+            if (creating || now >= finishAt) {
+              finished = true;
+              if (localRecorder.state !== 'inactive') localRecorder.stop();
+              else finishTake();
+              return;
+            }
           }
-        } else {
-          finished = true;
-          if (localRecorder && localRecorder.state !== 'inactive') localRecorder.stop();
-          else finishTake();
-          return;
+          frameId = requestAnimationFrame(tick);
+        } catch {
+          interrupt();
         }
-        frameId = requestAnimationFrame(tick);
       };
       frameId = requestAnimationFrame(tick);
     } catch {
       if (generation !== run) return;
       cancelCapture();
       refresh();
-      status('Could not start the camera. Check permissions and try again.');
+      status('Could not start camera or audio. Hold the phone sideways, check permissions and try again.');
     }
   }
 
   function advance() {
     clearReference();
+    clearCopy();
     game.reference = null;
     if (game.leader === 1) game.leader = 2;
     else if (game.round < rounds.length) {
       game.leader = 1;
+      const previousMoveCount = moveCount(game.round);
       game.round++;
+      const moves = moveCount(game.round);
+      if (moves !== previousMoveCount) {
+        stage = 'level';
+        get('sightLevelMessage').textContent = 'This time, you have to do '+(moves === 6 ? 'six' : 'eight')+' moves in one eight-count.';
+        status('');
+        refresh();
+        get('sightLevelTitle').focus();
+        return;
+      }
     } else {
       const totals = game.scores.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
       const result = totals[0] === totals[1] ? 'It’s a tie!' : 'Player '+(totals[0] > totals[1] ? 1 : 2)+' wins!';
@@ -251,6 +394,16 @@
       get('sightScores').replaceChildren(...game.scores.map(round => {
         const item = document.createElement('li');
         item.textContent = 'Player 1: '+round[0]+'% · Player 2: '+round[1]+'%';
+        return item;
+      }));
+      get('sightRecordings').hidden = !game.recordings.length;
+      get('sightDownloads').replaceChildren(...game.recordings.map(clip => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = clip.url;
+        link.download = clip.filename;
+        link.textContent = clip.label;
+        item.append(link);
         return item;
       }));
       stage = 'result';
@@ -274,6 +427,14 @@
     recordTake();
   };
   get('nextSightTurn').onclick = advance;
+  get('continueSightLevel').onclick = () => {
+    if (stage !== 'level') return;
+    stage = 'create';
+    get('sightProgress').value = 0;
+    refresh();
+    status('Player 1, create your '+moveCount(game.round)+'-move sequence.');
+    get('startSightTake').focus();
+  };
   reference.onended = () => { if (stage === 'watch') get('copySightTake').disabled = false; };
   get('copySightTake').onclick = () => {
     if (stage !== 'watch') return;
@@ -284,6 +445,14 @@
     status('Player '+(3 - game.leader)+', copy the sequence from memory.');
     get('startSightTake').focus();
   };
+  landscape.addEventListener('change', () => {
+    if (!game) return;
+    if (!landscape.matches && busy) {
+      cancelCapture();
+      status('Turn your phone sideways and record this turn again.');
+    }
+    refresh();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && game && busy) {
       cancelCapture();
