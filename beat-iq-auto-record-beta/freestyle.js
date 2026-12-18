@@ -72,7 +72,9 @@ async function startFreestyle(event) {
       buffer, beat, phraseBeats, origin: alignedOrigin, excerpt, name: file.name,
       players: Number($('freestylePlayers').value),
       perRound: $('freestyleSelection').value === 'round',
-      player: 1, round: 1, attempt: 0
+      player: 1, round: 1, attempt: 0,
+      plannedRounds: $('freestyleRounds').valueAsNumber,
+      turnScores: [], rounds: [], done: false
     };
     showAppScreen('game');
     syncUI();
@@ -88,10 +90,87 @@ async function startFreestyle(event) {
   }
 }
 
+function freestyleScoreSummary(rounds, players) {
+  const totals = Array(players).fill(0);
+  for (const round of rounds) round.forEach((score, index) => { totals[index] += score; });
+  const best = Math.max(...totals);
+  const winners = rounds.length ? totals.flatMap((score, index) => score === best ? [index + 1] : []) : [];
+  return {totals, winners};
+}
+
+function currentFreestyleScore() {
+  return takeBlob && completedTake && Number.isFinite(timingResult?.percent) ? timingResult.percent : null;
+}
+
+function drawFreestyleScores() {
+  const panel = $('freestyleResults');
+  const multiplayer = freestyle?.players > 1;
+  panel.hidden = !multiplayer;
+  if (!multiplayer) return;
+
+  const {rounds, players, plannedRounds, done, round} = freestyle;
+  const {totals, winners} = freestyleScoreSummary(rounds, players);
+  const current = currentFreestyleScore();
+  const standings = totals.map((score, index) => 'Player '+(index + 1)+': '+score).join(' · ');
+  const result = winners.length ? (winners.length > 1 ? 'Tie: ' : 'Winner: ') +
+    winners.map(player => 'Player '+player).join(' & ') : 'No completed rounds to score';
+  $('freestyleStanding').textContent = done
+    ? result+' · '+rounds.length+' of '+plannedRounds+' rounds counted. '+standings
+    : 'Round '+round+' of '+plannedRounds+' · '+freestylePlayer()+
+      (current !== null ? ' scored '+current+'%' : completedTake && takeBlob ? ' · Timing unavailable. Try again.' : '')+
+      (rounds.length ? ' · Totals: '+standings : '');
+
+  $('freestyleRoundScores').hidden = !rounds.length;
+  $('freestyleScoreRows').replaceChildren(...rounds.map(scores => {
+    const row = document.createElement('li');
+    row.textContent = scores.map((score, index) => 'Player '+(index + 1)+': '+score+'%').join(' · ');
+    return row;
+  }));
+  $('finishFreestyleEarly').hidden = done;
+  $('finishFreestyleEarly').disabled = busy || startingPlay || cameraPending;
+}
+
+function revealFreestyleResult() {
+  freestyle.done = true;
+  stop();
+  releaseCamera();
+  clearTake();
+  syncUI();
+  renderGallery();
+  $('freestyleResultsTitle').focus({preventScroll: true});
+  $('freestyleResults').scrollIntoView({block: 'start'});
+}
+
+function finishFreestyleEarly() {
+  if (!freestyle || freestyle.players < 2 || freestyle.done || busy || startingPlay || cameraPending) return;
+  const score = currentFreestyleScore();
+  if (freestyle.turnScores.length === freestyle.players - 1 && score !== null) {
+    freestyle.rounds.push([...freestyle.turnScores, score]);
+  } else if ((freestyle.turnScores.length || takeBlob) &&
+    !window.confirm('Reveal the result now? Only completed rounds count. Your recordings will still be available to save.')) {
+    return;
+  }
+  revealFreestyleResult();
+}
+
 function nextFreestyleTurn() {
-  if (!freestyle || busy || startingPlay || cameraPending || !takeBlob || !completedTake) return;
+  if (!freestyle || freestyle.done || busy || startingPlay || cameraPending || !takeBlob || !completedTake) return;
+  const multiplayer = freestyle.players > 1;
+  if (multiplayer) {
+    const score = currentFreestyleScore();
+    if (score === null) return;
+    freestyle.turnScores.push(score);
+  }
   const nextRound = freestyle.player === freestyle.players;
   if (nextRound) {
+    if (multiplayer) {
+      freestyle.rounds.push(freestyle.turnScores);
+      freestyle.turnScores = [];
+      if (freestyle.rounds.length === freestyle.plannedRounds) {
+        revealFreestyleResult();
+        return;
+      }
+    }
     freestyle.round++;
     freestyle.player = 1;
   } else {
@@ -106,6 +185,12 @@ function nextFreestyleTurn() {
   syncUI();
   say('Listen first, then freestyle to the repeat.');
   focusPlay();
+}
+
+function updateFreestyleRoundsInput() {
+  const multiplayer = Number($('freestylePlayers').value) > 1;
+  $('freestyleRoundsLabel').hidden = !multiplayer;
+  $('freestyleRounds').disabled = !multiplayer;
 }
 
 function playSongExcerpt(time) {
