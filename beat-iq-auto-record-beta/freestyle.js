@@ -25,10 +25,10 @@ function estimateSongBeatOrigin(buffer, beat) {
   return strongest * beat / bins.length;
 }
 
-function pickSongExcerpt(buffer, beat, origin, previous, random = Math.random) {
-  const duration = 16 * beat;
+function pickSongExcerpt(buffer, beat, phraseBeats, origin, previous, random = Math.random) {
+  const duration = phraseBeats * beat;
   const last = Math.floor((buffer.duration - origin - duration + 1e-9) / (4 * beat));
-  if (last < 0) throw new Error('This song is too short for two eight-counts at that BPM.');
+  if (last < 0) throw new Error('This song is too short for '+phraseBeats / 8+' eight-counts at that BPM.');
   const prior = previous === null ? -1 : Math.round((previous - origin) / (4 * beat));
   const skipPrior = last > 0 && prior >= 0 && prior <= last;
   const pick = Math.floor(random() * (last + 1 - Number(skipPrior)));
@@ -62,20 +62,21 @@ async function startFreestyle(event) {
     const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
     if (form.hidden || appScreen !== 'mode') return;
     const beat = 60 / bpm;
+    const phraseBeats = Number($('freestyleLength').value);
     const origin = estimateSongBeatOrigin(buffer, beat);
-    const alignedOrigin = origin + 16 * beat <= buffer.duration ? origin : 0;
-    const excerpt = pickSongExcerpt(buffer, beat, alignedOrigin, null);
+    const alignedOrigin = origin + phraseBeats * beat <= buffer.duration ? origin : 0;
+    const excerpt = pickSongExcerpt(buffer, beat, phraseBeats, alignedOrigin, null);
     clearGallery();
     clearTake();
     freestyle = {
-      buffer, beat, origin: alignedOrigin, excerpt, name: file.name,
+      buffer, beat, phraseBeats, origin: alignedOrigin, excerpt, name: file.name,
       players: Number($('freestylePlayers').value),
       perRound: $('freestyleSelection').value === 'round',
       player: 1, round: 1, attempt: 0
     };
     showAppScreen('game');
     syncUI();
-    say('Listen to the random two eight-counts first. Freestyle when the same excerpt repeats.');
+    say('Listen to the random excerpt first. Freestyle when the same section repeats.');
     status.textContent = '';
   } catch (error) {
     status.textContent = error?.message?.startsWith('This song is too short')
@@ -97,8 +98,8 @@ function nextFreestyleTurn() {
     freestyle.player++;
   }
   if (!freestyle.perRound || nextRound) {
-    const {buffer, beat, origin, excerpt} = freestyle;
-    freestyle.excerpt = pickSongExcerpt(buffer, beat, origin, excerpt);
+    const {buffer, beat, phraseBeats, origin, excerpt} = freestyle;
+    freestyle.excerpt = pickSongExcerpt(buffer, beat, phraseBeats, origin, excerpt);
   }
   freestyle.attempt = 0;
   clearTake();
@@ -111,6 +112,6 @@ function playSongExcerpt(time) {
   const source = ctx.createBufferSource();
   source.buffer = freestyle.buffer;
   source.connect(beatOutput);
-  source.start(time, freestyle.excerpt, 16 * freestyle.beat);
+  source.start(time, freestyle.excerpt, freestyle.phraseBeats * freestyle.beat);
   nodes.push(source);
 }
