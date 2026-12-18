@@ -71,7 +71,7 @@ function syncUI(){
   $('nextFreestyleTurn').hidden = !freestyle || !takeBlob || !completedTake || busy;
   if (freestyle) {
     $('challengeTitle').textContent = 'Freestyle to My Song';
-    $('freestyleTrack').textContent = freestyleTurnLabel() + ' · ' + freestyle.name;
+    $('freestyleTrack').textContent = freestyleTurnLabel() + ' · ' + freestyle.phraseBeats / 8 + ' eight-counts · ' + freestyle.name;
     $('soloLevel').hidden = true;
     $('soloPassHint').hidden = true;
     $('advanceLevel').hidden = true;
@@ -397,20 +397,15 @@ function loadVoiceClip(key,rate,data){
   }
   spokenVoiceBuffers.set(key,buf);return buf;
 }
-function speakVoiceClip(t,buffer,beatDuration=null){
+function speakVoiceClip(t,buffer){
   const source=ctx.createBufferSource(),gain=ctx.createGain();
-  source.buffer=buffer;source.playbackRate.value=beatDuration===null?1:Math.max(1,buffer.duration/(beatDuration*.91));
+  source.buffer=buffer;
   gain.gain.value=.65;source.connect(gain);gain.connect(beatOutput);source.start(t);nodes.push(source);
-}
-function countVoice(t,index,beat){
-  const word=['five','six','seven','eight'][index];
-  const normal=loadVoiceClip(word,16000,beatCountVoiceData[word]);
-  const chosen=normal.duration<=beat*.91?normal:loadVoiceClip(word+'Fast',16000,beatCountVoiceData[word+'Fast']);
-  speakVoiceClip(t,chosen,beat);
 }
 function readyVoice(t){
   const isGroup=!!battle?.teamSize;
-  const key=isGroup?'ready'+(battle.turn+1):battle?'coach-player-'+(battle.turn+1):freestyle?.players>1?'coach-player-'+freestyle.player:'coach-solo';
+  const player = battle ? battle.turn + 1 : freestyle?.players > 1 ? freestyle.player : null;
+  const key = isGroup ? 'ready' + player : player ? 'coach-player-' + player : 'coach-solo';
   const buffer=loadVoiceClip(key,12000,isGroup?coachGroupVoiceData[key]:beatPlayerVoiceData[key]);
   speakVoiceClip(t,buffer);
   return buffer.duration+.18;
@@ -424,30 +419,26 @@ countdownMode.addEventListener('change', () => {
   try { localStorage.setItem(countdownPreferenceKey, countdownMode.value); } catch {}
 });
 
-function scheduleCountIn(start, count, beat, useVoice) {
-  for (let index = 0; index < count; index++) {
-    const time = start + index * beat;
-    if (useVoice) countVoice(time, index, beat);
-    else sound(time, 'click');
-  }
+function scheduleCountIn(start, count, beat) {
+  for (let index = 0; index < count; index++) sound(start + index * beat, 'click');
 }
 
 function scheduleChallenge(run){
   const beat = freestyle ? freestyle.beat : 60 / Number($('tempo').value);
-  const phraseBeats = freestyle ? 16 : 8;
-  const useVoice = countdownMode.value === 'voice';
+  const phraseBeats = freestyle ? freestyle.phraseBeats : 8;
+  const announceReady = countdownMode.value === 'voice';
   const lead = freestyle || $('lead').checked ? 4 : 0;
   const repeatLead=4;
   const promptStart=ctx.currentTime+.12;
-  const start = promptStart + (useVoice ? readyVoice(promptStart) : 0);
+  const start = promptStart + (announceReady ? readyVoice(promptStart) : 0);
   const moveStart = lead + phraseBeats + repeatLead;
   const total = moveStart + phraseBeats;
   if (!freestyle && $('motionOpt').checked) {
     const flowWindows=pattern.filter(p=>p[3]>0).map(p=>({start:start+(moveStart+p[0])*beat,end:start+(moveStart+p[0]+p[3])*beat}));
     startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat,flowWindows);
   }
-  scheduleCountIn(start, lead, beat, useVoice);
-  scheduleCountIn(start + (lead + phraseBeats) * beat, repeatLead, beat, useVoice);
+  scheduleCountIn(start, lead, beat);
+  scheduleCountIn(start + (lead + phraseBeats) * beat, repeatLead, beat);
   if (freestyle) {
     playSongExcerpt(start + lead * beat);
     playSongExcerpt(start + moveStart * beat);
@@ -458,12 +449,12 @@ function scheduleChallenge(run){
     }
   }
   const later=(offset,work)=>{const target=start+offset*beat;const check=()=>{if(run!==recordSequence||!busy||mediaRecorder?.state!=='recording')return;const remaining=target-ctx.currentTime;if(remaining>.012){timers.push(setTimeout(check,Math.max(15,remaining*1000)));return;}work();};timers.push(setTimeout(check,Math.max(0,(target-ctx.currentTime)*1000)));};
-  stage('stepReady');say(battle?competitorLabel(battle.turn)+', are you ready?':'Are you ready?');
+  stage('stepReady');say(battle ? competitorLabel(battle.turn) + ', are you ready?' : freestyle?.players > 1 ? freestylePlayer() + ', are you ready?' : 'Are you ready?');
   for(let i=0;i<lead;i++)later(i,()=>{highlight(4+i);say('Get ready · '+(5+i));});
   later(lead,()=>{stage('stepListen');say('LISTEN — react naturally and remember the sounds. Recording is on.');});
   for(let i=0;i<phraseBeats;i++)later(lead+i,()=>highlight(i % 8));
   for(let i=0;i<repeatLead;i++)later(lead+phraseBeats+i,()=>{stage('stepReady');highlight(4+i);say('YOUR TURN · '+(5+i));});
-  later(moveStart,()=>{stage('stepMove');say(freestyle ? 'FREESTYLE — dance to the same two eight-counts!' : 'MATCH — the same sounds are playing again. Show your moves!');});
+  later(moveStart,()=>{stage('stepMove');say(freestyle ? 'FREESTYLE — dance to the same excerpt!' : 'MATCH — the same sounds are playing again. Show your moves!');});
   for(let i=0;i<phraseBeats;i++)later(moveStart+i,()=>highlight(i % 8));
   later(total+.15,completeChallenge);
 }
@@ -873,7 +864,7 @@ const guideSegments=[
  'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
  'The camera records your reaction while you listen to one eight count.',
  'Choose Coach voice or Four beats only for the countdown. After the count-in, the same beat repeats. Match every sound.',
- 'The camera stops when the challenge is complete. In Freestyle to My Song, listen to two eight counts, then dance to the same song excerpt.',
+ 'The camera stops when the challenge is complete. In Freestyle to My Song, listen to the chosen number of eight counts, then dance to the same song excerpt.',
  'Choose your starting level before beginning solo mode. Check your estimated timing score. Score eighty-five percent or higher to unlock the next solo level. If you score lower, keep practicing at the same level. Finish whenever you like to see your achievement, or go all the way to level fifty.',
  'In multiplayer, choose a shared starting level before anyone records. Every player or team gets different beats at the same difficulty. Each round moves up one level, up to fifty. In teams, dance together for one group timing score. The highest total after ten rounds wins.',
  'When your game is finished, scroll down to save your favorite videos before you leave. Have fun! Let’s smash those beats!'
