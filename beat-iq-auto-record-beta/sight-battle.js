@@ -32,7 +32,7 @@
   function refresh() {
     const {round, leader} = game;
     get('sightRound').textContent = 'Round '+round+' of 9 · '+moveCount(round)+' moves in one eight-count';
-    const active = stage === 'create' ? leader : (stage === 'result' || stage === 'level') ? 0 : 3 - leader;
+    const active = stage === 'create' || stage === 'replay' ? leader : (stage === 'result' || stage === 'level') ? 0 : 3 - leader;
     for (let player = 1; player <= 2; player++) {
       const panel = get('sightPlayer'+player);
       panel.classList.toggle('is-active', active === player);
@@ -41,7 +41,7 @@
     get('sightTurn').hidden = !active;
     get('sightRotate').hidden = landscape.matches || stage === 'result';
     get('sightCapture').hidden = stage !== 'create' && stage !== 'copy';
-    get('sightWatch').hidden = stage !== 'watch';
+    get('sightWatch').hidden = stage !== 'replay';
     get('sightScore').hidden = stage !== 'score';
     get('sightResult').hidden = stage !== 'result';
     get('finishSight').hidden = stage === 'result';
@@ -177,9 +177,8 @@
       clipUrl = URL.createObjectURL(blob);
       reference.src = clipUrl;
       game.reference = motion;
-      stage = 'watch';
-      get('copySightTake').disabled = true;
-      status('Player '+(3 - game.leader)+', watch the full sequence. Then copy the moves in order.');
+      stage = 'replay';
+      status('Watch Player '+game.leader+'’s replay. The game switches sides when the clip ends.');
     } else {
       const score = comparison(game.reference, motion);
       if (score === null) {
@@ -207,7 +206,15 @@
     }
     refresh();
     if (stage === 'score') get('sightScoreTitle').focus();
-    else reference.focus();
+    else {
+      reference.focus();
+      const replayUrl = clipUrl;
+      reference.play().catch(() => {
+        if (stage === 'replay' && clipUrl === replayUrl) {
+          status('Tap Play to watch Player '+game.leader+'’s replay. The game switches sides when the clip ends.');
+        }
+      });
+    }
   }
 
   function scheduleReady(player) {
@@ -454,10 +461,8 @@
     status('Player 1, create your '+moveCount(game.round)+'-move sequence.');
     get('startSightTake').focus();
   };
-  reference.onended = () => { if (stage === 'watch') get('copySightTake').disabled = false; };
-  get('copySightTake').onclick = () => {
-    if (stage !== 'watch') return;
-    reference.pause();
+  reference.onended = () => {
+    if (stage !== 'replay') return;
     stage = 'copy';
     get('sightProgress').value = 0;
     refresh();
