@@ -65,6 +65,7 @@ function syncUI(){
   updateBattleControls();
   $('gamePanel').hidden=!battle;
   $('changeMode').disabled=busy||cameraPending||startingPlay;
+  $('countdownMode').disabled=$('changeMode').disabled;
   for(const button of document.querySelectorAll('.guide-open'))button.disabled=busy||cameraPending||startingPlay;
   const compositing=!!brandCanvas&&!!brandedTrack&&busy; $('outroPreview').closest('.camera-frame').classList.toggle('compositing',compositing);
   $('cameraPreview').hidden=!readyCamera()||!!takeBlob;
@@ -396,18 +397,36 @@ function readyVoice(t){
   speakVoiceClip(t,buffer);
   return buffer.duration+.18;
 }
+const countdownMode = $('countdownMode');
+const countdownPreferenceKey = 'beat-iq-countdown-mode';
+try {
+  if (localStorage.getItem(countdownPreferenceKey) === 'beats') countdownMode.value = 'beats';
+} catch {}
+countdownMode.addEventListener('change', () => {
+  try { localStorage.setItem(countdownPreferenceKey, countdownMode.value); } catch {}
+});
+
+function scheduleCountIn(start, count, beat, useVoice) {
+  for (let index = 0; index < count; index++) {
+    const time = start + index * beat;
+    if (useVoice) countVoice(time, index, beat);
+    else sound(time, 'click');
+  }
+}
+
 function scheduleChallenge(run){
   const beat=60/Number($('tempo').value);
+  const useVoice = countdownMode.value === 'voice';
   const lead=$('lead').checked?4:0;
   const repeatLead=4;
   const promptStart=ctx.currentTime+.12;
-  const start=promptStart+readyVoice(promptStart);
+  const start = promptStart + (useVoice ? readyVoice(promptStart) : 0);
   const moveStart=lead+8+repeatLead;
   const total=moveStart+8;
   const flowWindows=pattern.filter(p=>p[3]>0).map(p=>({start:start+(moveStart+p[0])*beat,end:start+(moveStart+p[0]+p[3])*beat}));
   if($('motionOpt').checked)startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat,flowWindows);
-  for(let i=0;i<lead;i++)countVoice(start+i*beat,i,beat);
-  for(let i=0;i<repeatLead;i++)countVoice(start+(lead+8+i)*beat,i,beat);
+  scheduleCountIn(start, lead, beat, useVoice);
+  scheduleCountIn(start + (lead + 8) * beat, repeatLead, beat, useVoice);
   for(const [i,type,pitch,length] of pattern){
     sound(start+(lead+i)*beat,type,pitch,length?length*beat:undefined);
     sound(start+(moveStart+i)*beat,type,pitch,length?length*beat:undefined);
@@ -785,7 +804,7 @@ let appScreen='welcome',guideSpeech=[],guideTrigger=null,guideGeneration=0;
 const guideSegments=[
  'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
  'The camera records your reaction while you listen to one eight count.',
- 'After a spoken five, six, seven, eight count-in, the same beat repeats. Match every sound.',
+ 'Choose Coach voice or Four beats only for the countdown. After the count-in, the same beat repeats. Match every sound.',
  'The camera stops after the second eight count, then you will see your score reveal.',
  'Choose your starting level before beginning solo mode. Check your estimated timing score. Score eighty-five percent or higher to unlock the next solo level. If you score lower, keep practicing at the same level. Finish whenever you like to see your achievement, or go all the way to level fifty.',
  'In multiplayer, choose a shared starting level before anyone records. Every player or team gets different beats at the same difficulty. Each round moves up one level, up to fifty. In teams, dance together for one group timing score. The highest total after ten rounds wins.',
