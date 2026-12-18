@@ -19,6 +19,7 @@
   sampler.height = gridHeight;
   const pixels = sampler.getContext('2d', {willReadFrequently: true});
   let game, stream, recorder, canvasTrack, clipUrl, generation = 0, frameId;
+  let batchUrl, downloadGeneration = 0;
   let stage = 'create', busy = false;
 
   function status(message) {
@@ -39,6 +40,8 @@
       if (active === player && get('sightTurn').parentElement !== panel) panel.append(get('sightTurn'));
     }
     get('sightTurn').hidden = !active;
+    get('sightPlayers').hidden = stage === 'result';
+    get('sightRound').hidden = stage === 'result';
     get('sightRotate').hidden = landscape.matches || stage === 'result';
     get('sightCapture').hidden = stage !== 'create' && stage !== 'copy';
     get('sightWatch').hidden = stage !== 'replay';
@@ -66,7 +69,53 @@
 
   }
 
+  function resetBatchDownload() {
+    downloadGeneration++;
+    if (batchUrl) URL.revokeObjectURL(batchUrl);
+    batchUrl = null;
+    const link = get('sightDownloadBatch');
+    link.removeAttribute('href');
+    link.hidden = true;
+    get('sightDownloadStatus').textContent = '';
+  }
+
+  function updateDownloadSelection() {
+    resetBatchDownload();
+    get('sightPrepareDownloads').disabled = !game.recordings.some(clip => clip.selected);
+  }
+
+  async function prepareSightDownloads() {
+    const selected = game.recordings.filter(clip => clip.selected);
+    if (!selected.length) return;
+    resetBatchDownload();
+    const run = downloadGeneration;
+    const link = get('sightDownloadBatch');
+    const button = get('sightPrepareDownloads');
+    button.disabled = true;
+    try {
+      if (selected.length === 1) {
+        link.href = selected[0].url;
+        link.download = selected[0].filename;
+      } else {
+        get('sightDownloadStatus').textContent = 'Preparing the video ZIP…';
+        const zip = await makeSelectedZip(selected, undefined, clip => clip.filename);
+        if (run !== downloadGeneration) return;
+        batchUrl = URL.createObjectURL(zip);
+        link.href = batchUrl;
+        link.download = 'BEAT-IQ-623-Sight-Battle-Videos.zip';
+      }
+      link.hidden = false;
+      link.focus();
+      get('sightDownloadStatus').textContent = 'Tap Download selected videos. On iPhone, look in Files → Downloads.';
+    } catch {
+      if (run === downloadGeneration) get('sightDownloadStatus').textContent = 'Could not prepare the ZIP. Use the individual Save links.';
+    } finally {
+      if (run === downloadGeneration) button.disabled = false;
+    }
+  }
+
   function releaseRecordings() {
+    resetBatchDownload();
     if (game) game.recordings.forEach(clip => URL.revokeObjectURL(clip.url));
     get('sightDownloads').replaceChildren();
     get('sightRecordings').hidden = true;
@@ -202,7 +251,7 @@
         save.download = 'BEAT-IQ-623-Sight-Round-'+game.round+'-Player-'+(3 - game.leader)+(blob.type.includes('mp4') ? '.mp4' : '.webm');
         save.textContent = mirrored ? 'Save score and reaction video' : 'Save reaction video';
         save.hidden = false;
-        game.recordings.push({url: copyUrl, filename: save.download, label: 'Round '+game.round+' · Player '+(3 - game.leader)});
+        game.recordings.push({url: copyUrl, blob, filename: save.download, label: 'Round '+game.round+' · Player '+(3 - game.leader)});
       }
       status(mirrored ? 'Copy complete. Your score and reaction are in the video.' : 'Copy complete. The score is shown here. This browser could not embed the score or mirror the saved video.');
     }
@@ -381,13 +430,27 @@
     }
   }
 
+  function announceSightWinner() {
+    const result = game;
+    if (stage !== 'result' || !result?.winners?.length) return;
+    playWinnerCelebration({
+      winners: result.winners,
+      hasRecordings: result.recordings.length > 0,
+      isCurrent: () => game === result && stage === 'result',
+      onError: () => status('Tap Replay winner announcement to hear the result.')
+    });
+  }
+
   function finishSight() {
     if (busy || stage === 'result') return;
     clearReference();
     clearCopy();
     const completed = game.scores.filter(round => round.every(Number.isFinite));
     const totals = completed.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
-    const result = !completed.length ? 'No completed rounds' : totals[0] === totals[1] ? 'It’s a tie!' : 'Player '+(totals[0] > totals[1] ? 1 : 2)+' wins!';
+    game.winners = completed.length ? winnerIndices({totals}) : [];
+    const result = !game.winners.length ? 'No completed rounds' : game.winners.length === 2
+      ? 'It’s a tie!' : 'Player '+(game.winners[0] + 1)+' wins!';
+    get('replaySightWinner').hidden = !game.winners.length;
     get('sightWinner').textContent = result;
     get('sightTotals').textContent = 'Player 1: '+totals[0]+' / '+(completed.length * 100)+' · Player 2: '+totals[1]+' / '+(completed.length * 100);
     get('sightScores').replaceChildren(...completed.map(round => {
@@ -398,17 +461,28 @@
     get('sightRecordings').hidden = !game.recordings.length;
     get('sightDownloads').replaceChildren(...game.recordings.map(clip => {
       const item = document.createElement('li');
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.onchange = () => {
+        clip.selected = check.checked;
+        updateDownloadSelection();
+      };
+      label.append(check, ' '+clip.label+' ');
       const link = document.createElement('a');
       link.href = clip.url;
       link.download = clip.filename;
-      link.textContent = clip.label;
-      item.append(link);
+      link.textContent = 'Save';
+      link.setAttribute('aria-label', 'Save '+clip.label);
+      item.append(label, link);
       return item;
     }));
+    updateDownloadSelection();
     stage = 'result';
     status(completed.length+' of 9 rounds counted. Save any clips before closing or starting over.');
     refresh();
     get('sightWinner').focus();
+    announceSightWinner();
   }
 
   function advance() {
@@ -443,6 +517,8 @@
   get('chooseSight').onclick = enterSight;
   get('leaveSight').onclick = leaveSight;
   get('finishSight').onclick = finishSight;
+  get('replaySightWinner').onclick = announceSightWinner;
+  get('sightPrepareDownloads').onclick = prepareSightDownloads;
   get('closeSight').onclick = leaveSight;
   get('restartSight').onclick = () => {
     if (busy) return;
