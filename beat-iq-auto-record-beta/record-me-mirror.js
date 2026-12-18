@@ -70,7 +70,6 @@ function syncUI(){
   $('freestyleTrack').hidden = !freestyle;
   $('nextFreestyleTurn').hidden = !freestyle || freestyle.done || !takeBlob || !completedTake || busy;
   drawFreestyleScores();
-  drawFreestyleTakeScore();
   if (freestyle) {
     $('challengeTitle').textContent = 'Freestyle to My Song';
     const scored = freestyle.players > 1;
@@ -87,7 +86,7 @@ function syncUI(){
     $('redoTake').hidden = false;
     $('discardTake').hidden = false;
     $('takePrivacy').textContent = 'Open My Videos below to save your freestyle recordings.';
-    if (busy) $('play').textContent = '● Recording freestyle…';
+    if (busy && !brandOutro) $('play').textContent = '● Recording freestyle…';
   }
   const compositing=!!brandCanvas&&!!brandedTrack&&busy; $('outroPreview').closest('.camera-frame').classList.toggle('compositing',compositing);
   $('cameraPreview').hidden=!readyCamera()||!!takeBlob;
@@ -196,7 +195,7 @@ function drawScoreReveal(c,p,elapsed){
   c.fillStyle=lettering;c.shadowColor=practice?'#5db8ff66':'#ffc74d88';c.shadowBlur=22;c.fillText(value,0,0,615);c.restore();
   c.textAlign='center';c.fillStyle='#fff';c.font='600 26px "Avenir Next", system-ui, sans-serif';c.fillText(p.number?'Estimated timing':'Timing feedback',360,359,610);
   c.fillStyle='#ececec';c.font='500 24px "Avenir Next", system-ui, sans-serif';c.fillText(p.detail,360,394,615);
-  if(p.challengeLevel){c.textAlign='center';c.fillStyle='#fff';c.font='bold 25px system-ui';c.fillText('LEVEL '+p.challengeLevel,360,48,615);}
+  if(p.challengeLabel){c.textAlign='center';c.fillStyle='#fff';c.font='bold 25px system-ui';c.fillText(p.challengeLabel,360,48,615);}
   const closing=p.shortTip==='SUPER AWESOME!'?'Super Awesome!':p.shortTip;
   c.save();c.translate(360,445);c.rotate(-.025);c.textAlign='center';c.lineJoin='round';c.font='italic 700 35px Georgia, serif';c.strokeStyle='#121319';c.lineWidth=6;c.strokeText(closing,0,0,615);c.fillStyle=color;c.fillText(closing,0,0,615);c.restore();
   // Sparkle accents for the top performance band.
@@ -261,16 +260,23 @@ function makeBrandedVideoTrack(){
     if(typeof canvas.captureStream!=='function'||!video.videoWidth)return raw;
     const c=canvas.getContext('2d');if(!c)return raw;
     const draw=()=>{
-      if(brandOutro){
+      if (brandOutro?.frozen) {
         c.drawImage(brandOutro.frozen,0,0,cw,ch);
+      } else {
+        c.fillStyle='#101010';c.fillRect(0,0,cw,ch);
+        if(video.readyState>=2&&video.videoWidth){
+          const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;
+          drawCameraImage(c,video,{x,y,w,h},mirror);
+          drawFootageWatermark(c,logo,{x,y,w,h});
+          if (!brandOutro) fitCompositedPreview(canvas,cw,ch,{x,y,w,h});
+        }
+        drawVideoBrand(c,logo,cw,ch,footer);
+      }
+      if (brandOutro) {
         drawScoreForFrame(c,brandOutro.presentation,performance.now()-brandOutro.started,cw,ch);
         fitCompositedPreview(canvas,cw,ch,{x:0,y:0,w:cw,h:ch});
         brandOutro.frames++;
-        return;
       }
-      c.fillStyle='#101010';c.fillRect(0,0,cw,ch);
-      if(video.readyState>=2&&video.videoWidth){const scale=Math.min(cw/video.videoWidth,frameH/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale,x=(cw-w)/2,y=(frameH-h)/2;drawCameraImage(c,video,{x,y,w,h},mirror);drawFootageWatermark(c,logo,{x,y,w,h});fitCompositedPreview(canvas,cw,ch,{x,y,w,h});}
-      drawVideoBrand(c,logo,cw,ch,footer);
     };
     canvas.hidden=false;canvas.closest('.camera-frame').classList.add('compositing');
     draw();const stream=canvas.captureStream(RECORD_FPS);brandedTrack=stream.getVideoTracks()[0];
@@ -370,28 +376,38 @@ function showTiming(){
 }
 function completeChallenge(){
   completedTake=true;finishTiming();stopGeneratedAudio();
-  if (freestyle) {
-    finishRecording('Freestyle complete. Review your recording and save it in My Videos.');
+  const freestyleScore = freestyle && Number.isFinite(timingResult?.percent);
+  const liveMessage = freestyle
+    ? 'Freestyle complete. Review your recording and save it in My Videos.'
+    : 'Great work! Recording stopped automatically. Review your score. Save your videos after the game.';
+  if (freestyle && !freestyleScore) {
+    finishRecording(liveMessage);
     return;
   }
-  const liveMessage='Great work! Recording stopped automatically. Review your score. Save your videos after the game.';
   if(!brandedTrack||!brandCanvas||!brandDraw||mediaRecorder?.state!=='recording'){
-    finishRecording(liveMessage);return;
+    finishRecording(freestyleScore ? 'Your score is shown in the game. This recording could not include the score overlay.' : liveMessage);
+    return;
   }
   try{
-    // Freeze the final branded frame. Keep the source pipeline alive until MediaRecorder finalizes.
-    // No new camera images are drawn during the score outro.
-    const frozen=document.createElement('canvas');frozen.width=brandCanvas.width;frozen.height=brandCanvas.height;
-    const fc=frozen.getContext('2d');if(!fc)throw Error('Canvas unavailable');
-    fc.drawImage(brandCanvas,0,0);
-    brandOutro={frozen,presentation:{...scorePresentation(),challengeLevel:Number($('level').value)},started:performance.now(),frames:0};
-    brandDraw();syncUI();say('Great work! Adding your score reveal to the video…');
+    // Freestyle keeps drawing live camera frames so the video includes the player's reaction.
+    let frozen = null;
+    if (!freestyleScore) {
+      frozen=document.createElement('canvas');frozen.width=brandCanvas.width;frozen.height=brandCanvas.height;
+      const fc=frozen.getContext('2d');if(!fc)throw Error('Canvas unavailable');
+      fc.drawImage(brandCanvas,0,0);
+    }
+    const challengeLabel = freestyleScore ? freestyleTurnLabel() : 'LEVEL ' + $('level').value;
+    brandOutro={frozen,presentation:{...scorePresentation(),challengeLabel},started:performance.now(),frames:0};
+    brandDraw();
+    syncUI();
+    if (freestyleScore) $('outroPreview').closest('.camera-frame').scrollIntoView({block: 'center'});
+    say('Great work! Adding your score reveal to the video…');
     outroTimer=setTimeout(()=>{
       outroTimer=0;takeScoreEmbedded=!!brandOutro&&brandOutro.frames>=12;
       finishRecording(takeScoreEmbedded?'Your video is ready with the score reveal. Review your score. Save your videos after the game.':'Video finished; the score is shown in the game. This device may not have captured the full score animation.');
-    },SCORE_REVEAL_MS);
+    },freestyleScore ? 3000 : SCORE_REVEAL_MS);
   }catch(e){
-    brandOutro=null;takeScoreEmbedded=false;finishRecording(liveMessage);
+    brandOutro=null;takeScoreEmbedded=false;finishRecording(freestyleScore ? 'Your score is shown in the game. The recording may not include the full score overlay.' : liveMessage);
   }
 }
 // Voice prompts use the same Web Audio clock and output as the beat. They are included in video audio.
@@ -514,16 +530,12 @@ async function beginRecording(){
         $('takePreview').src=takeUrl;releaseCamera();
         if (freestyle && completedTake) {
           galleryClips.push({id: ++gallerySequence, freestyle: true, label: freestylePlayer(), round: freestyle.round,
-            attempt: ++freestyle.attempt, score: timingResult?.percent, logo: takeLogoEmbedded, blob: takeBlob});
+            attempt: ++freestyle.attempt, score: timingResult?.percent, embedded: takeScoreEmbedded, logo: takeLogoEmbedded, blob: takeBlob});
           renderGallery();
         } else if(!battle&&completedTake){soloAttempted=Math.max(soloAttempted,Number($('level').value));if(soloPassed())soloCompleted=Math.max(soloCompleted,Number($('level').value));archiveSoloTake();}
         say(recorder.finalMessage||finalMessage);if(!freestyle)showTiming();
       }else if(run===recordSequence){releaseCamera();say('No video was captured. Please try again.');}
-      if(mediaRecorder===recorder){
-        stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();
-        const scoreReveal = $('freestyleTakeReveal');
-        if (!hiddenPage && !scoreReveal.hidden) scoreReveal.scrollIntoView({block:'center'});
-      }
+      if(mediaRecorder===recorder){stopBranding();mediaRecorder=null;capturedStream=null;busy=false;stage('stepReady');syncUI();}
     });
     recorder.addEventListener('start',()=>{
       if(run!==recordSequence||!busy||recorder.state!=='recording')return;
