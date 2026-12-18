@@ -106,6 +106,7 @@ function drawFreestyleScores() {
   const panel = $('freestyleResults');
   const multiplayer = freestyle?.players > 1;
   panel.hidden = !multiplayer;
+  $('freestyleFinishAction').hidden = !multiplayer || freestyle.done;
   if (!multiplayer) {
     $('freestyleLatestScores').dataset.roundScores = '';
     $('freestyleLatestScores').replaceChildren();
@@ -153,7 +154,6 @@ function drawFreestyleScores() {
     return row;
   }));
   $('replayFreestyleWinner').hidden = !done || !winners.length;
-  $('finishFreestyleEarly').hidden = done;
   $('finishFreestyleEarly').disabled = busy || startingPlay || cameraPending;
 }
 
