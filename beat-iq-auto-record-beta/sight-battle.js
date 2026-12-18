@@ -44,6 +44,10 @@
     get('sightWatch').hidden = stage !== 'watch';
     get('sightScore').hidden = stage !== 'score';
     get('sightResult').hidden = stage !== 'result';
+    get('finishSight').hidden = stage === 'result';
+    get('closeSight').hidden = stage !== 'result';
+    get('finishSight').disabled = busy;
+    get('restartSight').disabled = busy;
     get('sightLevelUp').hidden = stage !== 'level';
     get('startSightTake').disabled = busy || !landscape.matches;
     get('startSightTake').textContent = stage === 'copy' ? 'Record your copy' : 'Record your sequence';
@@ -117,8 +121,8 @@
   }
 
   function leaveSight() {
-    if (game && stage !== 'result' && (busy || clipUrl || game.round > 1) &&
-      !window.confirm('Leave this battle and clear its scores?')) return;
+    if (game && (game.recordings.length || busy || clipUrl || game.round > 1) &&
+      !window.confirm('Close this battle? Unsaved recordings and scores will be cleared.')) return;
     cancelCapture();
     clearReference();
     clearCopy();
@@ -368,6 +372,36 @@
     }
   }
 
+  function finishSight() {
+    if (busy || stage === 'result') return;
+    clearReference();
+    clearCopy();
+    const completed = game.scores.filter(round => round.every(Number.isFinite));
+    const totals = completed.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
+    const result = !completed.length ? 'No completed rounds' : totals[0] === totals[1] ? 'It’s a tie!' : 'Player '+(totals[0] > totals[1] ? 1 : 2)+' wins!';
+    get('sightWinner').textContent = result;
+    get('sightTotals').textContent = 'Player 1: '+totals[0]+' / '+(completed.length * 100)+' · Player 2: '+totals[1]+' / '+(completed.length * 100);
+    get('sightScores').replaceChildren(...completed.map(round => {
+      const item = document.createElement('li');
+      item.textContent = 'Player 1: '+round[0]+'% · Player 2: '+round[1]+'%';
+      return item;
+    }));
+    get('sightRecordings').hidden = !game.recordings.length;
+    get('sightDownloads').replaceChildren(...game.recordings.map(clip => {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = clip.url;
+      link.download = clip.filename;
+      link.textContent = clip.label;
+      item.append(link);
+      return item;
+    }));
+    stage = 'result';
+    status(completed.length+' of 9 rounds counted. Save any clips before closing or starting over.');
+    refresh();
+    get('sightWinner').focus();
+  }
+
   function advance() {
     clearReference();
     clearCopy();
@@ -387,29 +421,7 @@
         return;
       }
     } else {
-      const totals = game.scores.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
-      const result = totals[0] === totals[1] ? 'It’s a tie!' : 'Player '+(totals[0] > totals[1] ? 1 : 2)+' wins!';
-      get('sightWinner').textContent = result;
-      get('sightTotals').textContent = 'Player 1: '+totals[0]+' / 900 · Player 2: '+totals[1]+' / 900';
-      get('sightScores').replaceChildren(...game.scores.map(round => {
-        const item = document.createElement('li');
-        item.textContent = 'Player 1: '+round[0]+'% · Player 2: '+round[1]+'%';
-        return item;
-      }));
-      get('sightRecordings').hidden = !game.recordings.length;
-      get('sightDownloads').replaceChildren(...game.recordings.map(clip => {
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        link.href = clip.url;
-        link.download = clip.filename;
-        link.textContent = clip.label;
-        item.append(link);
-        return item;
-      }));
-      stage = 'result';
-      status('All nine rounds complete.');
-      refresh();
-      get('sightWinner').focus();
+      finishSight();
       return;
     }
     stage = 'create';
@@ -421,7 +433,14 @@
 
   get('chooseSight').onclick = enterSight;
   get('leaveSight').onclick = leaveSight;
-  get('restartSight').onclick = startGame;
+  get('finishSight').onclick = finishSight;
+  get('closeSight').onclick = leaveSight;
+  get('restartSight').onclick = () => {
+    if (busy) return;
+    if ((clipUrl || game.recordings.length || game.round > 1) &&
+        !window.confirm('Start over? Unsaved recordings and scores will be cleared.')) return;
+    startGame();
+  };
   get('startSightTake').onclick = () => {
     get('sightProgress').value = 0;
     recordTake();
