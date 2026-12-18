@@ -658,6 +658,7 @@ $('galleryShareEligibility').onchange=renderGallery;
 $('galleryPicker').onchange=()=>{const id=Number($('galleryPicker').value);if(galleryClips.some(c=>c.id===id)){clearGalleryPreview();galleryCurrentId=id;renderGallery();}};
 $('nextFreestyleTurn').onclick=nextFreestyleTurn;
 $('finishFreestyleEarly').onclick=finishFreestyleEarly;
+$('replayFreestyleWinner').onclick=playChampion;
 $('freestylePlayers').onchange=updateFreestyleRoundsInput;
 updateFreestyleRoundsInput();
 $('galleryEndGame').onclick=()=>{if(galleryReady())returnToModes();};
@@ -754,12 +755,16 @@ function battleSetup(value){
 }
 function winnerIndices(b){const best=Math.max(...b.totals);return b.totals.flatMap((s,i)=>s===best?[i]:[]);}
 function playChampion(){
-  if(!battle?.done||!ctx||!beatOutput)return;
-  const result=battle, winners=winnerIndices(result);
-  const key=winners.length>1?'coach-winner-tie':result.teamSize?'group-winner-prefix':'coach-winner-player';
+  const freestyleResult = freestyle?.done && freestyle.rounds.length ? freestyle : null;
+  const result = battle?.done ? battle : freestyleResult;
+  if (!result || !ctx || !beatOutput) return;
+  const isGroup = Boolean(result.teamSize);
+  const totals = freestyleResult ? freestyleScoreSummary(result.rounds, result.players).totals : result.totals;
+  const winners = winnerIndices({totals});
+  const key = winners.length > 1 ? 'coach-winner-tie' : isGroup ? 'group-winner-prefix' : 'coach-winner-player';
   stop();const celebrationRun=token;
   ctx.resume().then(()=>{
-    if(battle!==result||!battle.done||token!==celebrationRun)return;
+    if ((freestyleResult ? freestyle : battle) !== result || !result.done || token !== celebrationRun) return;
     const start=ctx.currentTime+.08;
     // Original arcade victory flourish, no external music.
     for(const [i,hz] of [523.25,659.25,783.99,1046.50,1318.51].entries()){
@@ -771,7 +776,7 @@ function playChampion(){
     const clip=loadVoiceClip(key,12000,key==='group-winner-prefix'?coachGroupVoiceData[key]:coachChampionVoiceData[key]);
     const announceStart=start+.95;speakVoiceClip(announceStart,clip);
     let reminderStart=announceStart+clip.duration+.38;
-    if(winners.length===1){const numberKey=(result.teamSize?'group':'coach-number-')+(winners[0]+1);const data=result.teamSize?coachGroupVoiceData:coachChampionNumberData;const number=loadVoiceClip(numberKey,12000,data[numberKey]);const numberStart=announceStart+clip.duration+.19;speakVoiceClip(numberStart,number);reminderStart=numberStart+number.duration+.38;}
+    if(winners.length===1){const numberKey=(isGroup?'group':'coach-number-')+(winners[0]+1);const data=isGroup?coachGroupVoiceData:coachChampionNumberData;const number=loadVoiceClip(numberKey,12000,data[numberKey]);const numberStart=announceStart+clip.duration+.19;speakVoiceClip(numberStart,number);reminderStart=numberStart+number.duration+.38;}
     if(galleryClips.length){const reminder=loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder);speakVoiceClip(reminderStart,reminder);}
   }).catch(()=>say('Champion! Replay the celebration to hear the announcement.'));
 }

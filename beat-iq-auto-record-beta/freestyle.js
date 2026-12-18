@@ -106,7 +106,11 @@ function drawFreestyleScores() {
   const panel = $('freestyleResults');
   const multiplayer = freestyle?.players > 1;
   panel.hidden = !multiplayer;
-  if (!multiplayer) return;
+  if (!multiplayer) {
+    $('freestyleLatestScores').dataset.roundScores = '';
+    $('freestyleLatestScores').replaceChildren();
+    return;
+  }
 
   const {rounds, players, plannedRounds, done, round} = freestyle;
   const {totals, winners} = freestyleScoreSummary(rounds, players);
@@ -120,12 +124,35 @@ function drawFreestyleScores() {
       (current !== null ? ' scored '+current+'%' : completedTake && takeBlob ? ' · Timing unavailable. Try again.' : '')+
       (rounds.length ? ' · Totals: '+standings : '');
 
-  $('freestyleRoundScores').hidden = !rounds.length;
-  $('freestyleScoreRows').replaceChildren(...rounds.map(scores => {
+  const scoredCurrentRound = !done && current !== null && freestyle.turnScores.length === players - 1;
+  const latestScores = scoredCurrentRound ? [...freestyle.turnScores, current] : rounds.at(-1);
+  const earlierRounds = scoredCurrentRound ? rounds : rounds.slice(0, -1);
+  const latestRoundNumber = scoredCurrentRound ? round : rounds.length;
+  $('freestyleLatestRound').hidden = !latestScores;
+  $('freestyleLatestRoundTitle').textContent = latestScores ? 'Round '+latestRoundNumber+' scores' : '';
+  const grid = $('freestyleLatestScores');
+  const signature = latestScores ? latestRoundNumber+':'+latestScores.join(',') : '';
+  if (grid.dataset.roundScores !== signature) {
+    grid.dataset.roundScores = signature;
+    grid.replaceChildren(...(latestScores ?? []).map((score, index) => {
+      const row = document.createElement('li');
+      const player = document.createElement('span');
+      const points = document.createElement('strong');
+      player.className = 'freestyle-score-player';
+      player.textContent = 'Player '+(index + 1);
+      points.className = 'score-number';
+      points.textContent = score+'%';
+      row.append(player, points);
+      return row;
+    }));
+  }
+  $('freestyleRoundScores').hidden = !earlierRounds.length;
+  $('freestyleScoreRows').replaceChildren(...earlierRounds.map(scores => {
     const row = document.createElement('li');
     row.textContent = scores.map((score, index) => 'Player '+(index + 1)+': '+score+'%').join(' · ');
     return row;
   }));
+  $('replayFreestyleWinner').hidden = !done || !winners.length;
   $('finishFreestyleEarly').hidden = done;
   $('finishFreestyleEarly').disabled = busy || startingPlay || cameraPending;
 }
@@ -139,6 +166,7 @@ function revealFreestyleResult() {
   renderGallery();
   $('freestyleResultsTitle').focus({preventScroll: true});
   $('freestyleResults').scrollIntoView({block: 'start'});
+  playChampion();
 }
 
 function finishFreestyleEarly() {
@@ -184,7 +212,12 @@ function nextFreestyleTurn() {
   clearTake();
   syncUI();
   say('Listen first, then freestyle to the repeat.');
-  focusPlay();
+  if (multiplayer && nextRound) {
+    $('freestyleLatestRoundTitle').focus({preventScroll: true});
+    $('freestyleResults').scrollIntoView({block: 'start'});
+  } else {
+    focusPlay();
+  }
 }
 
 function updateFreestyleRoundsInput() {
