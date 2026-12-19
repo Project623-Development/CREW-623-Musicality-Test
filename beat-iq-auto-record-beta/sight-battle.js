@@ -14,6 +14,9 @@
   const reactionContext = reaction.getContext('2d');
   const preview = get('sightCamera');
   const reference = get('sightReference');
+  const attemptReplay = get('sightAttemptReplay');
+  const attemptContext = attemptReplay.getContext('2d', {willReadFrequently: true});
+  let afterComparison = null;
   const sampler = document.createElement('canvas');
   sampler.width = gridWidth;
   sampler.height = gridHeight;
@@ -37,12 +40,15 @@
     for (let player = 1; player <= 2; player++) {
       const panel = get('sightPlayer'+player);
       panel.classList.toggle('is-active', active === player);
+      panel.classList.toggle('is-comparing', stage === 'compare');
       if (active === player && get('sightTurn').parentElement !== panel) panel.append(get('sightTurn'));
     }
     get('sightTurn').hidden = !active;
     get('sightPlayers').hidden = stage === 'result';
     get('sightRound').hidden = stage === 'result';
     get('sightRotate').hidden = landscape.matches || stage === 'result';
+    get('sightOriginalCompare').hidden = stage !== 'compare';
+    get('sightCopyCompare').hidden = stage !== 'compare';
     get('sightCapture').hidden = stage !== 'create' && stage !== 'copy';
     get('sightWatch').hidden = stage !== 'replay';
     get('sightScore').hidden = stage !== 'score';
@@ -140,8 +146,19 @@
     clipUrl = null;
   }
 
+  function closeComparison() {
+    afterComparison = null;
+    if (reference.parentElement !== get('sightWatch')) {
+      reference.pause();
+      get('sightWatch').append(reference);
+    }
+    attemptContext?.clearRect(0, 0, attemptReplay.width, attemptReplay.height);
+  }
+
   function cancelCapture() {
     generation++;
+    if (stage === 'compare') stage = 'copy';
+    closeComparison();
     cancelAnimationFrame(frameId);
     stop();
     if (recorder && recorder.state !== 'inactive') recorder.stop();
@@ -309,6 +326,33 @@
     reactionContext.restore();
   }
 
+  function captureAttemptFrame(time, frames) {
+    if (!attemptContext || !preview.videoWidth) return;
+    const w = attemptReplay.width, h = attemptReplay.height;
+    const scale = Math.min(w / preview.videoWidth, h / preview.videoHeight);
+    const width = preview.videoWidth * scale, height = preview.videoHeight * scale;
+    attemptContext.fillStyle = '#090910';
+    attemptContext.fillRect(0, 0, w, h);
+    drawCameraImage(attemptContext, preview, {x:(w-width)/2, y:(h-height)/2, w:width, h:height}, true);
+    frames.push({time, image: attemptContext.getImageData(0, 0, w, h)});
+  }
+
+  function startComparison(onEnd) {
+    stage = 'compare';
+    afterComparison = onEnd;
+    const original = get('sightOriginalCompare');
+    get('sightPlayer'+game.leader).append(original);
+    get('sightPlayer'+(3 - game.leader)).append(get('sightCopyCompare'));
+    original.append(reference);
+    reference.currentTime = 0;
+    refresh();
+    status('Watch the original and the copy side by side.');
+    original.scrollIntoView({block:'nearest'});
+    reference.play().catch(() => {
+      if (stage === 'compare') status('Tap Play on the original to watch both clips together.');
+    });
+  }
+
   async function recordTake() {
     if (!landscape.matches || busy || (stage !== 'create' && stage !== 'copy')) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function' || !pixels) {
@@ -337,10 +381,12 @@
       if (!landscape.matches) throw Error('Landscape required');
       const motion = Array(Math.ceil(phraseMs / sampleMs)).fill(null);
       let previous, lastSlot = -1, finished = false, measured = false, score = null;
+      let revealStart = null, replayIndex = 0;
+      const attemptFrames = [];
       const chunks = [];
       const {clicks, begins} = scheduleReady(player);
       const ends = begins + phraseMs / 1000;
-      const finishAt = ends + (creating ? 0 : 3);
+
       if (reactionContext && typeof reaction.captureStream === 'function') {
         try {
           reaction.width = 640;
@@ -377,12 +423,42 @@
         if (finished) finishTake();
         else interrupt();
       };
+      const revealScore = () => {
+        if (generation !== run) return;
+        if (stage === 'compare') {
+          closeComparison();
+          stage = 'copy';
+          try {
+            if (localRecorder.state === 'paused') localRecorder.resume();
+          } catch {
+            interrupt();
+            return;
+          }
+          refresh();
+        }
+        revealStart = ctx.currentTime;
+        if (score !== null) {
+          status('Player '+player+' scored '+score+'%');
+          if (!canvasTrack) {
+            get('sightLiveScore').textContent = score+'%';
+            get('sightLiveScore').hidden = false;
+          }
+        }
+      };
       status('Player '+player+', are you ready?');
       const tick = () => {
         if (generation !== run) return;
         try {
           const now = ctx.currentTime;
-          if (canvasTrack) drawReaction(score, now - ends);
+          if (stage === 'compare') {
+            while (replayIndex > 0 && attemptFrames[replayIndex].time > reference.currentTime) replayIndex--;
+            while (replayIndex + 1 < attemptFrames.length &&
+                   attemptFrames[replayIndex + 1].time <= reference.currentTime) replayIndex++;
+            attemptContext.putImageData(attemptFrames[replayIndex].image, 0, 0);
+            frameId = requestAnimationFrame(tick);
+            return;
+          }
+          if (canvasTrack) drawReaction(revealStart === null ? null : score, revealStart === null ? 0 : now - revealStart);
           if (now < begins) {
             if (now >= clicks) status('Get ready · '+Math.min(4, Math.floor((now - clicks) * 1000 / beatMs) + 1));
           } else if (now < ends) {
@@ -396,20 +472,20 @@
               if (previous) motion[slot] = current.map((value, index) => Math.abs(value - previous[index]));
               previous = current;
               lastSlot = slot;
+              if (!creating && slot % 2 === 0) captureAttemptFrame(elapsed / 1000, attemptFrames);
             }
           } else {
             if (!creating && !measured) {
               measured = true;
               score = comparison(game.reference, motion);
-              if (score !== null) {
-                status('Player '+player+' scored '+score+'%');
-                if (!canvasTrack) {
-                  get('sightLiveScore').textContent = score+'%';
-                  get('sightLiveScore').hidden = false;
-                }
+              if (attemptFrames.length && clipUrl) {
+                if (localRecorder.state === 'recording' && typeof localRecorder.pause === 'function') localRecorder.pause();
+                startComparison(revealScore);
+              } else {
+                revealScore();
               }
             }
-            if (creating || now >= finishAt) {
+            if (creating || (revealStart !== null && now >= revealStart + 3)) {
               finished = true;
               if (localRecorder.state !== 'inactive') localRecorder.stop();
               else finishTake();
@@ -539,7 +615,12 @@
     status('Player 1, create your '+moveCount(game.round)+'-move sequence.');
     get('startSightTake').focus();
   };
+  reference.onerror = () => { if (stage === 'compare') afterComparison?.(); };
   reference.onended = () => {
+    if (stage === 'compare') {
+      afterComparison?.();
+      return;
+    }
     if (stage !== 'replay') return;
     stage = 'copy';
     get('sightProgress').value = 0;
