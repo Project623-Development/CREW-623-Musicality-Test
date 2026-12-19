@@ -19,6 +19,7 @@ main { max-width: 1080px; margin: 0 auto; }
   font-size: clamp(1.5rem, 4.8vw, 2.7rem); line-height: 1; font-weight: 950;
   font-style: italic; letter-spacing: -.04em; text-transform: uppercase;
 }
+.arcade-wordmark sup { font-size: .55em; line-height: 0; vertical-align: super; margin-left: .07em; }
 .arcade-wordmark em { color: var(--arcade-accent); font-style: inherit; }
 .arcade-settings { position: relative; z-index: 6; }
 .arcade-settings > summary {
@@ -121,4 +122,21 @@ main { max-width: 1080px; margin: 0 auto; }
     max-height: none;
     object-fit: contain;
   }
+}
+
+.arcade-mode-grid.beta-mode-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.arcade-plus {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: .2em;
+  padding: .16em .4em;
+  border: 1px solid var(--arcade-accent);
+  border-radius: 5px;
+  color: var(--arcade-accent);
+  font-size: .67em;
+}
+.premium-mode-notice { max-width: min(90vw,410px); }
+.premium-mode-notice h2 { margin-top: 0; }
+@media (max-width: 620px) {
+  .arcade-mode-grid.beta-mode-grid { grid-template-columns: 1fr; }
 }

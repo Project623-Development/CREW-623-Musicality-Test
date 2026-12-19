@@ -909,7 +909,7 @@ const guideSegments=[
  'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
  'The camera records your reaction while you listen to one eight count.',
  'Choose Coach voice or Four beats only for the countdown. After the count-in, the same beat repeats. Match every sound.',
- 'The camera stops when the challenge is complete. In Freestyle to My Song, listen to the chosen number of eight counts, then dance to the same song excerpt.',
+ 'The camera stops when the challenge is complete.',
  'Choose your starting level before beginning solo mode. Check your estimated timing score. Score eighty-five percent or higher to unlock the next solo level. If you score lower, keep practicing at the same level. Finish whenever you like to see your achievement, or go all the way to level fifty.',
  'In multiplayer, choose a shared starting level before anyone records. Every player or team gets different beats at the same difficulty. Each round moves up one level, up to fifty. In teams, dance together for one group timing score. The highest total after ten rounds wins.',
  'When your game is finished, scroll down to save your favorite videos before you leave. Have fun! Let’s smash those beats!'
@@ -997,8 +997,12 @@ function closeFreestyleSetup() {
   $('freestyleSetup').hidden = true;
   $('chooseFreestyle').setAttribute('aria-expanded', 'false');
 }
-$('chooseFreestyle').onclick = () => {
+$('chooseFreestyle').onclick = event => {
   const form = $('freestyleSetup');
+  if (betaPremiumModesLocked) {
+    showPremiumModeNotice('Freestyle to My Song', event.currentTarget);
+    return;
+  }
   if (!form.hidden) {
     closeFreestyleSetup();
     return;
