@@ -183,7 +183,7 @@
     get('modeScreen').hidden = true;
     get('sightScreen').hidden = false;
     startGame();
-    get('sightTitle').focus();
+    (landscape.matches ? get('sightTitle') : get('sightRotate')).focus();
   }
 
   function leaveSight() {
@@ -630,11 +630,14 @@
   };
   landscape.addEventListener('change', () => {
     if (!game) return;
+    const promptFocused = document.activeElement === get('sightRotate');
     if (!landscape.matches && busy) {
       cancelCapture();
       status('Turn your phone sideways and record this turn again.');
     }
     refresh();
+    if (landscape.matches && promptFocused) get('sightTitle').focus();
+    if (!landscape.matches && stage !== 'result') get('sightRotate').focus();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && game && busy) {
