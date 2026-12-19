@@ -292,18 +292,53 @@
     const clip = loadVoiceClip(key, 12000, beatPlayerVoiceData[key]);
     const ready = ctx.currentTime + .12;
     speakVoiceClip(ready, clip);
-    const clicks = ready + clip.duration + .18;
-    for (let index = 0; index < 4; index++) sound(clicks + index * beatMs / 1000, 'click');
-    return {clicks, begins: clicks + 4 * beatMs / 1000};
+    const claps = ready + clip.duration + .18;
+    const beat = beatMs / 1000;
+    const begins = claps + 4 * beat;
+    if (!noise) {
+      noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .2), ctx.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    for (let index = 0; index < 4; index++) sound(claps + index * beat, 'clap');
+    for (let index = 0; index < 8; index++) sound(begins + index * beat, 'click');
+    return {claps, begins};
   }
 
-  function drawReaction(value, elapsed) {
+  function drawSightVideoLabels(context, width, count) {
+    const logo = get('videoBrandLogo');
+    const size = Math.round(width * .12);
+    const margin = Math.round(width * .025);
+    context.save();
+    context.globalAlpha = .85;
+    if (logo.complete && logo.naturalWidth) {
+      context.drawImage(logo, width - size - margin, margin, size, size);
+    } else {
+      context.font = 'bold '+Math.round(width * .025)+'px system-ui';
+      context.textAlign = 'right';
+      context.fillStyle = '#f6d570';
+      context.fillText('BEAT IQ 623', width - margin, margin + Math.round(size / 3));
+    }
+    if (count) {
+      context.globalAlpha = 1;
+      context.fillStyle = '#100b20e6';
+      context.fillRect(margin, margin, size, Math.round(size * .55));
+      context.fillStyle = '#ffe17a';
+      context.font = '900 '+Math.round(size * .3)+'px system-ui';
+      context.textAlign = 'center';
+      context.fillText(count+' / 8', margin + size / 2, margin + size * .38);
+    }
+    context.restore();
+  }
+
+  function drawReaction(value, elapsed, count = 0) {
     const w = reaction.width, h = reaction.height;
     reactionContext.fillStyle = '#090910';
     reactionContext.fillRect(0, 0, w, h);
     const scale = Math.min(w / preview.videoWidth, h / preview.videoHeight);
     const width = preview.videoWidth * scale, height = preview.videoHeight * scale;
     drawCameraImage(reactionContext, preview, {x:(w-width)/2, y:(h-height)/2, w:width, h:height}, true);
+    drawSightVideoLabels(reactionContext, w, count);
     if (value === null) return;
     reactionContext.save();
     reactionContext.translate(w / 2, h * .76);
@@ -334,6 +369,7 @@
     attemptContext.fillStyle = '#090910';
     attemptContext.fillRect(0, 0, w, h);
     drawCameraImage(attemptContext, preview, {x:(w-width)/2, y:(h-height)/2, w:width, h:height}, true);
+    drawSightVideoLabels(attemptContext, w, Math.min(8, Math.floor(time * 1000 / beatMs) + 1));
     frames.push({time, image: attemptContext.getImageData(0, 0, w, h)});
   }
 
@@ -384,7 +420,7 @@
       let revealStart = null, replayIndex = 0;
       const attemptFrames = [];
       const chunks = [];
-      const {clicks, begins} = scheduleReady(player);
+      const {claps, begins} = scheduleReady(player);
       const ends = begins + phraseMs / 1000;
 
       if (reactionContext && typeof reaction.captureStream === 'function') {
@@ -458,11 +494,12 @@
             frameId = requestAnimationFrame(tick);
             return;
           }
-          if (canvasTrack) drawReaction(revealStart === null ? null : score, revealStart === null ? 0 : now - revealStart);
+          const count = now >= begins && now < ends ? Math.floor((now - begins) * 1000 / beatMs) + 1 : 0;
+          if (canvasTrack) drawReaction(revealStart === null ? null : score, revealStart === null ? 0 : now - revealStart, count);
+          if (now >= begins - .08 && now < ends && localRecorder.state === 'inactive') localRecorder.start();
           if (now < begins) {
-            if (now >= clicks) status('Get ready · '+Math.min(4, Math.floor((now - clicks) * 1000 / beatMs) + 1));
+            if (now >= claps) status('Get ready · Clap '+Math.min(4, Math.floor((now - claps) * 1000 / beatMs) + 1));
           } else if (now < ends) {
-            if (localRecorder.state === 'inactive') localRecorder.start();
             const elapsed = (now - begins) * 1000;
             const slot = Math.floor(elapsed / sampleMs);
             get('sightProgress').value = Math.min(8, elapsed / beatMs + 1);
@@ -557,7 +594,9 @@
     stage = 'result';
     status(completed.length+' of 9 rounds counted. Save any clips before closing or starting over.');
     refresh();
-    get('sightWinner').focus();
+    const winner = get('sightWinner');
+    winner.focus({preventScroll:true});
+    winner.closest('.sight-winner-card').scrollIntoView({block:'start', behavior:'instant'});
     announceSightWinner();
   }
 
