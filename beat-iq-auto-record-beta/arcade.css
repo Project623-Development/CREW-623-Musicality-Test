@@ -99,3 +99,26 @@ main { max-width: 1080px; margin: 0 auto; }
   body.sight-active #sightScreen { padding: .6rem; }
   body.sight-active #sightTurn video, body.sight-active #sightReaction { max-height: 48vh; }
 }
+
+@media (orientation: landscape) {
+  #sightScreen:not(.arcade-results) #sightExitActions {
+    gap: .35rem;
+    margin-top: .35rem;
+  }
+  #sightScreen:not(.arcade-results) #sightExitActions button {
+    min-height: 44px;
+    padding: .3rem .65rem;
+    border-radius: 8px;
+    font-size: .85rem;
+    line-height: 1.15;
+  }
+  #sightScreen:not(.arcade-results) #sightTurn video,
+  #sightScreen:not(.arcade-results) #sightReaction,
+  #sightScreen .sight-comparison video,
+  #sightScreen #sightAttemptReplay {
+    height: clamp(140px, 58vh, 440px);
+    height: clamp(140px, 58dvh, 440px);
+    max-height: none;
+    object-fit: contain;
+  }
+}
