@@ -53,6 +53,8 @@
     get('sightWatch').hidden = stage !== 'replay';
     get('sightScore').hidden = stage !== 'score';
     get('sightResult').hidden = stage !== 'result';
+    get('sightScreen').classList.toggle('arcade-results', stage === 'result');
+    get('restartSight').textContent = stage === 'result' ? 'Rematch' : 'Start over';
     get('finishSight').hidden = stage === 'result';
     get('closeSight').hidden = stage !== 'result';
     get('finishSight').disabled = busy;
@@ -195,6 +197,7 @@
     showAppScreen('mode');
     get('modeScreen').hidden = true;
     get('sightScreen').hidden = false;
+    document.body.classList.add('sight-active');
     startGame();
     (landscape.matches ? get('sightTitle') : get('sightRotate')).focus();
   }
@@ -208,6 +211,7 @@
     releaseRecordings();
     game = null;
     get('sightScreen').hidden = true;
+    document.body.classList.remove('sight-active');
     showAppScreen('mode');
   }
 
@@ -728,6 +732,14 @@
 
   function renderSightDownloads() {
     get('sightRecordings').hidden = !game.recordings.length;
+    const highlightClip = game.recordings.find(clip => clip.winner) ??
+      game.recordings.findLast(clip => clip.label.endsWith('Copy and reaction'));
+    const highlight = get('sightHighlight');
+    highlight.hidden = !highlightClip;
+    if (highlightClip) {
+      highlight.href = highlightClip.url;
+      highlight.download = highlightClip.filename;
+    }
     get('sightDownloads').replaceChildren(...game.recordings.map(clip => {
       const item = document.createElement('li');
       const label = document.createElement('label');
@@ -860,6 +872,7 @@
     const result = !game.winners.length ? 'No completed rounds' : game.winners.length === 2
       ? 'It’s a tie!' : 'Player '+(game.winners[0] + 1)+' wins!';
     get('replaySightWinner').hidden = true;
+    get('sightHighlight').hidden = true;
     get('sightWinner').textContent = game.winners.length ? 'Get ready for the winner reveal!' : result;
     get('sightTotals').textContent = 'Player 1: '+totals[0]+' / '+(completed.length * 100)+' · Player 2: '+totals[1]+' / '+(completed.length * 100);
     get('sightScores').replaceChildren(...completed.map(round => {
