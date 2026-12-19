@@ -22,7 +22,7 @@
   sampler.height = gridHeight;
   const pixels = sampler.getContext('2d', {willReadFrequently: true});
   let game, stream, recorder, canvasTrack, clipUrl, generation = 0, frameId;
-  let batchUrl, downloadGeneration = 0;
+  let batchUrl, downloadGeneration = 0, compiledUrl, compilation, winnerCapture;
   let stage = 'create', busy = false;
 
   function status(message) {
@@ -121,6 +121,19 @@
   }
 
   function releaseRecordings() {
+    winnerCapture?.abort();
+    winnerCapture = null;
+    get('sightWinnerCamera').srcObject = null;
+    get('sightWinnerCapture').hidden = true;
+    get('closeSight').disabled = false;
+    compilation?.abort();
+    compilation = null;
+    if (compiledUrl) URL.revokeObjectURL(compiledUrl);
+    compiledUrl = null;
+    get('saveSightCompilation').removeAttribute('href');
+    get('saveSightCompilation').hidden = true;
+    get('compileSightVideo').disabled = false;
+    get('sightCompileStatus').textContent = '';
     resetBatchDownload();
     if (game) game.recordings.forEach(clip => URL.revokeObjectURL(clip.url));
     get('sightDownloads').replaceChildren();
@@ -233,6 +246,15 @@
     return active < 4 ? null : Math.round(100 * similarity / active);
   }
 
+  function archiveSightClip(blob, player, kind, mirrored) {
+    const extension = blob.type.includes('mp4') ? '.mp4' : '.webm';
+    const filename = 'BEAT-IQ-623-Sight-Round-'+game.round+'-Player-'+player+'-'+kind+extension;
+    const clip = {url:URL.createObjectURL(blob), blob, filename, mirrored,
+      label:'Round '+game.round+' · Player '+player+' · '+(kind === 'original' ? 'Original moves' : 'Copy and reaction')};
+    game.recordings.push(clip);
+    return clip;
+  }
+
   function reviewTake(blob, motion, mirrored) {
     if (stage === 'create') {
       if (!blob?.size || comparison(motion, motion) === null) {
@@ -243,6 +265,7 @@
       clipUrl = URL.createObjectURL(blob);
       reference.classList.toggle('is-unmirrored', !mirrored);
       reference.src = clipUrl;
+      archiveSightClip(blob, game.leader, 'original', mirrored);
       game.reference = motion;
       stage = 'replay';
       status('Watch Player '+game.leader+'’s replay. The game switches sides when the clip ends.');
@@ -258,17 +281,16 @@
       get('sightPoints').textContent = score+'%';
       if (blob?.size) {
         clearCopy();
-        const copyUrl = URL.createObjectURL(blob);
+        const clip = archiveSightClip(blob, 3 - game.leader, 'copy', mirrored);
         const video = get('sightCopyPreview');
         video.classList.toggle('is-unmirrored', !mirrored);
-        video.src = copyUrl;
+        video.src = clip.url;
         video.hidden = false;
         const save = get('sightSaveCopy');
-        save.href = copyUrl;
-        save.download = 'BEAT-IQ-623-Sight-Round-'+game.round+'-Player-'+(3 - game.leader)+(blob.type.includes('mp4') ? '.mp4' : '.webm');
+        save.href = clip.url;
+        save.download = clip.filename;
         save.textContent = mirrored ? 'Save score and reaction video' : 'Save reaction video';
         save.hidden = false;
-        game.recordings.push({url: copyUrl, blob, filename: save.download, label: 'Round '+game.round+' · Player '+(3 - game.leader)});
       }
       status(mirrored ? 'Copy complete. Your score and reaction are in the video.' : 'Copy complete. The score is shown here. This browser could not embed the score or mirror the saved video.');
     }
@@ -543,9 +565,159 @@
     }
   }
 
+  function waitForSightMedia(video, event, signal, seconds) {
+    return new Promise((resolve, reject) => {
+      function cleanup() {
+        clearTimeout(deadline);
+        video.removeEventListener(event, success);
+        video.removeEventListener('error', failure);
+        signal.removeEventListener('abort', failure);
+      }
+      function success() { cleanup(); resolve(); }
+      function failure() { cleanup(); reject(new Error('Video playback was interrupted.')); }
+      const deadline = setTimeout(failure, seconds * 1000);
+      video.addEventListener(event, success, {once:true});
+      video.addEventListener('error', failure, {once:true});
+      signal.addEventListener('abort', failure, {once:true});
+      if (signal.aborted) failure();
+    });
+  }
+
+  async function compileSightVideo() {
+    if (stage !== 'result' || compilation || !game?.recordings.length) return;
+    const result = game;
+    const message = get('sightCompileStatus');
+    const button = get('compileSightVideo');
+    const link = get('saveSightCompilation');
+    button.disabled = true;
+    link.hidden = true;
+    const controller = new AbortController();
+    compilation = controller;
+    const {signal} = controller;
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const context = canvas.getContext('2d');
+    const video = document.createElement('video');
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.style.cssText = 'position:fixed;left:-10px;width:1px;height:1px;';
+    video.setAttribute('aria-hidden','true');
+    document.body.append(video);
+    let animation, source, output, connected, mixed, capture, exportRecorder, exportDone;
+    const clips = [...result.recordings];
+    try {
+      if (!context || typeof canvas.captureStream !== 'function' || !ctx) throw Error('Video compilation is unavailable in this browser.');
+      await ctx.resume();
+      signal.throwIfAborted();
+      stop();
+      output = ctx.createMediaStreamDestination();
+      source = ctx.createMediaElementSource(video);
+      source.connect(output);
+      if (beatOutput) { beatOutput.connect(output); connected = true; }
+      capture = canvas.captureStream(24);
+      mixed = new MediaStream([...capture.getVideoTracks(), ...output.stream.getAudioTracks()]);
+      const mimeType = selectMime();
+      exportRecorder = new MediaRecorder(mixed, mimeType ? {mimeType} : {});
+      exportDone = new Promise((resolve, reject) => {
+        const parts = [];
+        exportRecorder.ondataavailable = event => { if (event.data.size) parts.push(event.data); };
+        exportRecorder.onerror = () => reject(Error('Video encoding was interrupted.'));
+        exportRecorder.onstop = () => parts.length
+          ? resolve(new Blob(parts, {type:exportRecorder.mimeType || parts[0].type}))
+          : reject(Error('No video was recorded.'));
+      });
+      // Handle an encoder failure even while a source clip is still playing.
+      exportDone.catch(() => controller.abort());
+      const {width:w, height:h} = canvas;
+      for (const [index, clip] of clips.entries()) {
+        signal.throwIfAborted();
+        message.textContent = 'Combining video '+(index+1)+' of '+clips.length+'… Keep this screen open.';
+        const loaded = waitForSightMedia(video, 'loadeddata', signal, 12);
+        video.src = clip.url;
+        await loaded;
+        const draw = () => {
+          context.fillStyle = '#090910';
+          context.fillRect(0,0,w,h);
+          if (video.readyState >= 2 && video.videoWidth) {
+            const scale = Math.min(w/video.videoWidth,h/video.videoHeight);
+            const width = video.videoWidth*scale, height = video.videoHeight*scale;
+            drawCameraImage(context,video,{x:(w-width)/2,y:(h-height)/2,w:width,h:height},!clip.mirrored);
+            if (!clip.mirrored) drawSightVideoLabels(context,w,0);
+          }
+          animation = requestAnimationFrame(draw);
+        };
+        draw();
+        if (exportRecorder.state === 'inactive') exportRecorder.start();
+        else if (exportRecorder.state === 'paused') exportRecorder.resume();
+        const ended = waitForSightMedia(video, 'ended', signal, Math.max(20, (Number.isFinite(video.duration) ? video.duration : 10)+12));
+        await Promise.all([ended,video.play()]);
+        cancelAnimationFrame(animation);
+        exportRecorder.pause();
+      }
+      signal.throwIfAborted();
+      if (!clips.some(clip => clip.winner)) {
+        message.textContent = 'Adding the winner reveal…';
+        const drawWinner = () => {
+          const background = context.createRadialGradient(w/2,h/2,10,w/2,h/2,w/2);
+          background.addColorStop(0,'#642d1e');
+          background.addColorStop(1,'#090910');
+          context.fillStyle = background;
+          context.fillRect(0,0,w,h);
+          context.textAlign = 'center';
+          context.fillStyle = '#ffe17a';
+          context.font = 'italic 900 58px system-ui';
+          context.fillText(get('sightWinner').textContent,w/2,h*.47,w-44);
+          context.fillStyle = '#fff4d0';
+          context.font = 'bold 22px system-ui';
+          context.fillText(get('sightTotals').textContent,w/2,h*.64,w-44);
+          drawSightVideoLabels(context,w,0);
+          animation = requestAnimationFrame(drawWinner);
+        };
+        drawWinner();
+        exportRecorder.resume();
+        if (result.winners.length) playWinnerCelebration({
+          winners:result.winners, hasRecordings:false,
+          isCurrent:()=>game===result && !signal.aborted, onError:()=>{}
+        });
+        await new Promise(resolve=>setTimeout(resolve, 4500));
+      }
+      signal.throwIfAborted();
+      exportRecorder.stop();
+      const blob = await exportDone;
+      signal.throwIfAborted();
+      if (compiledUrl) URL.revokeObjectURL(compiledUrl);
+      compiledUrl = URL.createObjectURL(blob);
+      link.href = compiledUrl;
+      link.download = 'BEAT-IQ-623-Full-Sight-Battle'+(blob.type.includes('mp4') ? '.mp4' : '.webm');
+      link.hidden = false;
+      message.textContent = 'Your full battle video is ready to save.';
+      link.focus();
+    } catch (error) {
+      if (game === result) message.textContent = signal.aborted
+        ? 'Compilation ended early. You can try again or save the individual clips.'
+        : 'Could not compile the video. You can still save the individual clips.';
+    } finally {
+      cancelAnimationFrame(animation);
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+      source?.disconnect();
+      if (connected) beatOutput.disconnect(output);
+      if (exportRecorder && exportRecorder.state !== 'inactive') exportRecorder.stop();
+      capture?.getTracks().forEach(track=>track.stop());
+      output?.stream.getTracks().forEach(track=>track.stop());
+      if (compilation === controller) {
+        compilation = null;
+        button.disabled = false;
+      }
+    }
+  }
+
   function announceSightWinner() {
     const result = game;
-    if (stage !== 'result' || !result?.winners?.length) return;
+    if (stage !== 'result' || compilation || !result?.winners?.length) return;
     playWinnerCelebration({
       winners: result.winners,
       hasRecordings: result.recordings.length > 0,
@@ -554,23 +726,7 @@
     });
   }
 
-  function finishSight() {
-    if (busy || stage === 'result') return;
-    clearReference();
-    clearCopy();
-    const completed = game.scores.filter(round => round.every(Number.isFinite));
-    const totals = completed.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
-    game.winners = completed.length ? winnerIndices({totals}) : [];
-    const result = !game.winners.length ? 'No completed rounds' : game.winners.length === 2
-      ? 'It’s a tie!' : 'Player '+(game.winners[0] + 1)+' wins!';
-    get('replaySightWinner').hidden = !game.winners.length;
-    get('sightWinner').textContent = result;
-    get('sightTotals').textContent = 'Player 1: '+totals[0]+' / '+(completed.length * 100)+' · Player 2: '+totals[1]+' / '+(completed.length * 100);
-    get('sightScores').replaceChildren(...completed.map(round => {
-      const item = document.createElement('li');
-      item.textContent = 'Player 1: '+round[0]+'% · Player 2: '+round[1]+'%';
-      return item;
-    }));
+  function renderSightDownloads() {
     get('sightRecordings').hidden = !game.recordings.length;
     get('sightDownloads').replaceChildren(...game.recordings.map(clip => {
       const item = document.createElement('li');
@@ -591,13 +747,134 @@
       return item;
     }));
     updateDownloadSelection();
+  }
+
+  async function captureWinnerReaction(title) {
+    const result = game;
+    const controller = new AbortController();
+    winnerCapture = controller;
+    const {signal} = controller;
+    const video = get('sightWinnerCamera');
+    const canvas = get('sightWinnerCapture');
+    const context = canvas.getContext('2d');
+    const winner = get('sightWinner');
+    let camera, canvasStream, recording, drawFrame;
+    let revealed = false;
+    function showWinner() {
+      if (game !== result || !winnerCapture || winnerCapture !== controller || revealed) return;
+      revealed = true;
+      winner.textContent = title;
+      announceSightWinner();
+    }
+    busy = true;
+    refresh();
+    get('sightTotals').hidden = true;
+    get('sightRecordings').hidden = true;
+    get('closeSight').disabled = true;
+    status('Both players, get in frame for the winner reveal.');
+    try {
+      if (!context || typeof canvas.captureStream !== 'function' || !navigator.mediaDevices?.getUserMedia) throw Error('Reaction capture unavailable');
+      camera = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+      signal.throwIfAborted();
+      video.srcObject = camera;
+      await video.play();
+      signal.throwIfAborted();
+      canvas.hidden = false;
+      const {width:w,height:h} = canvas;
+      const draw = () => {
+        if (signal.aborted) return;
+        context.fillStyle = '#090910';
+        context.fillRect(0,0,w,h);
+        if (video.readyState >= 2 && video.videoWidth) {
+          const scale = Math.min(w/video.videoWidth,h/video.videoHeight);
+          const width = video.videoWidth*scale, height = video.videoHeight*scale;
+          drawCameraImage(context,video,{x:(w-width)/2,y:(h-height)/2,w:width,h:height},true);
+        }
+        drawSightVideoLabels(context,w,0);
+        if (revealed) {
+          context.fillStyle = '#100b20e6';
+          context.fillRect(0,h*.76,w,h*.24);
+          context.textAlign = 'center';
+          context.font = 'italic 900 42px system-ui';
+          context.fillStyle = '#ffe17a';
+          context.fillText(title,w/2,h*.91,w-32);
+        }
+        drawFrame = requestAnimationFrame(draw);
+      };
+      draw();
+      canvasStream = canvas.captureStream(24);
+      const tracks = [...canvasStream.getVideoTracks(), ...(musicCapture?.stream.getAudioTracks() ?? [])];
+      const mimeType = selectMime();
+      recording = new MediaRecorder(new MediaStream(tracks), mimeType ? {mimeType} : {});
+      const finished = new Promise((resolve, reject) => {
+        const parts = [];
+        recording.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+        recording.onerror = () => reject(Error('Winner recording interrupted'));
+        recording.onstop = () => resolve(parts.length ? new Blob(parts,{type:recording.mimeType || parts[0].type}) : null);
+      });
+      finished.catch(()=>controller.abort());
+      recording.start();
+      await new Promise(resolve=>setTimeout(resolve,1500));
+      signal.throwIfAborted();
+      showWinner();
+      await new Promise(resolve=>setTimeout(resolve,4500));
+      signal.throwIfAborted();
+      recording.stop();
+      const blob = await finished;
+      signal.throwIfAborted();
+      if (blob?.size) result.recordings.push({url:URL.createObjectURL(blob), blob, mirrored:true, winner:true,
+        filename:'BEAT-IQ-623-Winner-Reaction'+(blob.type.includes('mp4') ? '.mp4' : '.webm'), label:'Winner reveal and reactions'});
+    } catch {
+      // A winner can still be shown if camera or canvas recording is unavailable.
+      if (game === result && winnerCapture === controller && !signal.aborted) showWinner();
+    } finally {
+      cancelAnimationFrame(drawFrame);
+      if (recording && recording.state !== 'inactive') recording.stop();
+      canvasStream?.getTracks().forEach(track=>track.stop());
+      camera?.getTracks().forEach(track=>track.stop());
+      if (winnerCapture === controller) {
+        if (!revealed) winner.textContent = title;
+        winnerCapture = null;
+        video.srcObject = null;
+        canvas.hidden = true;
+        busy = false;
+        get('closeSight').disabled = false;
+        get('sightTotals').hidden = false;
+        get('replaySightWinner').hidden = false;
+        status(result.recordings.some(clip=>clip.winner)
+          ? 'Save the winner reaction, individual clips, or the full battle video.'
+          : 'Winner reaction recording was unavailable. You can still save your battle clips.');
+        refresh();
+        renderSightDownloads();
+      }
+    }
+  }
+
+  function finishSight() {
+    if (busy || stage === 'result') return;
+    clearReference();
+    clearCopy();
+    const completed = game.scores.filter(round => round.every(Number.isFinite));
+    const totals = completed.reduce((sum, round) => [sum[0] + round[0], sum[1] + round[1]], [0, 0]);
+    game.winners = completed.length ? winnerIndices({totals}) : [];
+    const result = !game.winners.length ? 'No completed rounds' : game.winners.length === 2
+      ? 'It’s a tie!' : 'Player '+(game.winners[0] + 1)+' wins!';
+    get('replaySightWinner').hidden = true;
+    get('sightWinner').textContent = game.winners.length ? 'Get ready for the winner reveal!' : result;
+    get('sightTotals').textContent = 'Player 1: '+totals[0]+' / '+(completed.length * 100)+' · Player 2: '+totals[1]+' / '+(completed.length * 100);
+    get('sightScores').replaceChildren(...completed.map(round => {
+      const item = document.createElement('li');
+      item.textContent = 'Player 1: '+round[0]+'% · Player 2: '+round[1]+'%';
+      return item;
+    }));
     stage = 'result';
     status(completed.length+' of 9 rounds counted. Save any clips before closing or starting over.');
     refresh();
     const winner = get('sightWinner');
     winner.focus({preventScroll:true});
     winner.closest('.sight-winner-card').scrollIntoView({block:'start', behavior:'instant'});
-    announceSightWinner();
+    if (game.winners.length) captureWinnerReaction(result);
+    else { get('sightTotals').hidden = false; renderSightDownloads(); }
   }
 
   function advance() {
@@ -633,6 +910,7 @@
   get('leaveSight').onclick = leaveSight;
   get('finishSight').onclick = finishSight;
   get('replaySightWinner').onclick = announceSightWinner;
+  get('compileSightVideo').onclick = compileSightVideo;
   get('sightPrepareDownloads').onclick = prepareSightDownloads;
   get('closeSight').onclick = leaveSight;
   get('restartSight').onclick = () => {
@@ -679,6 +957,8 @@
     if (!landscape.matches && stage !== 'result') get('sightRotate').focus();
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden && compilation) compilation.abort();
+    if (document.hidden && winnerCapture) { winnerCapture.abort(); return; }
     if (document.hidden && game && busy) {
       cancelCapture();
       refresh();
