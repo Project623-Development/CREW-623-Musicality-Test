@@ -194,6 +194,7 @@
   }
 
   function enterSight() {
+    if (betaPremiumModesLocked) return;
     showAppScreen('mode');
     get('modeScreen').hidden = true;
     get('sightScreen').hidden = false;

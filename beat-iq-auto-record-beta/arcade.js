@@ -1,7 +1,6 @@
 (() => {
   const element = id => document.getElementById(id);
-  element('homeSight').addEventListener('click', () => element('chooseSight').click());
-  for (const [shortcut, mode] of [['homeSolo', 'chooseSolo'], ['homeFreestyle', 'chooseFreestyle']]) {
+  for (const [shortcut, mode] of [['homeSolo', 'chooseSolo'], ['homeBeatBattle', 'chooseMulti']]) {
     element(shortcut).addEventListener('click', () => {
       element('enterGame').click();
       element(mode).click();

@@ -45,6 +45,7 @@ function freestyleTurnLabel() {
 
 async function startFreestyle(event) {
   event.preventDefault();
+  if (betaPremiumModesLocked) return;
   const form = event.currentTarget;
   const button = $('startFreestyle');
   const status = $('freestyleSetupStatus');

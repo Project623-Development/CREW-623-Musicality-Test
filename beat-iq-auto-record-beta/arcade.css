@@ -122,3 +122,5 @@ main { max-width: 1080px; margin: 0 auto; }
     object-fit: contain;
   }
 }
+
+.arcade-mode-grid.beta-mode-grid { grid-template-columns: 1fr; }
