@@ -193,8 +193,11 @@
     status('Player 1, create your sequence. Keep your whole body in frame. Both players should use the same camera position.');
   }
 
-  function enterSight() {
-    if (betaPremiumModesLocked) return;
+  function enterSight(event) {
+    if (betaPremiumModesLocked) {
+      showPremiumModeNotice('Test Your Sight', event.currentTarget);
+      return;
+    }
     showAppScreen('mode');
     get('modeScreen').hidden = true;
     get('sightScreen').hidden = false;

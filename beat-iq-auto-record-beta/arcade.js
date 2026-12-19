@@ -1,3 +1,11 @@
+function showPremiumModeNotice(title, trigger) {
+  const modal = document.getElementById('premiumModeNotice');
+  document.getElementById('premiumModeTitle').textContent = title;
+  if (modal.open) return;
+  modal.addEventListener('close', () => trigger?.focus(), {once:true});
+  modal.showModal();
+}
+
 (() => {
   const element = id => document.getElementById(id);
   for (const [shortcut, mode] of [['homeSolo', 'chooseSolo'], ['homeBeatBattle', 'chooseMulti']]) {
@@ -5,6 +13,9 @@
       element('enterGame').click();
       element(mode).click();
     });
+  }
+  for (const [id, title] of [['homeFreestyle', 'Freestyle to My Song'], ['homeSightLocked', 'Test Your Sight']]) {
+    element(id).addEventListener('click', event => showPremiumModeNotice(title, event.currentTarget));
   }
   const settings = document.querySelector('.arcade-settings');
   document.addEventListener('click', event => {

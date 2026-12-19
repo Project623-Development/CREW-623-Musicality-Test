@@ -997,9 +997,12 @@ function closeFreestyleSetup() {
   $('freestyleSetup').hidden = true;
   $('chooseFreestyle').setAttribute('aria-expanded', 'false');
 }
-$('chooseFreestyle').onclick = () => {
+$('chooseFreestyle').onclick = event => {
   const form = $('freestyleSetup');
-  if (betaPremiumModesLocked) return;
+  if (betaPremiumModesLocked) {
+    showPremiumModeNotice('Freestyle to My Song', event.currentTarget);
+    return;
+  }
   if (!form.hidden) {
     closeFreestyleSetup();
     return;
