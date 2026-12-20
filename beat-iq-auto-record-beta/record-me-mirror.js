@@ -454,7 +454,10 @@ function scheduleChallenge(run){
   const repeatLead=4;
   const promptStart=ctx.currentTime+.12;
   const start = promptStart + (announceReady ? readyVoice(promptStart) : 0);
-  const moveStart = lead + phraseBeats + repeatLead;
+  const repeatPrompt = lead + phraseBeats;
+  const repeatAnnouncement = announceReady ? readyVoice(start + repeatPrompt * beat) : 0;
+  const repeatCountIn = repeatPrompt + repeatAnnouncement / beat;
+  const moveStart = repeatCountIn + repeatLead;
   const total = moveStart + phraseBeats;
   const speakerDelay = Number($('beatDelay').value) / 1000;
   const timingStart = start + speakerDelay;
@@ -467,7 +470,7 @@ function scheduleChallenge(run){
     startTiming(timingStart+moveStart*beat,timingStart+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>timingStart+(moveStart+a)*beat),beat,flowWindows);
   }
   scheduleCountIn(start, lead, beat);
-  scheduleCountIn(start + (lead + phraseBeats) * beat, repeatLead, beat);
+  scheduleCountIn(start + repeatCountIn * beat, repeatLead, beat);
   if (freestyle) {
     playSongExcerpt(start + lead * beat);
     playSongExcerpt(start + moveStart * beat);
@@ -478,11 +481,18 @@ function scheduleChallenge(run){
     }
   }
   const later=(offset,work)=>{const target=timingStart+offset*beat;const check=()=>{if(run!==recordSequence||!busy||mediaRecorder?.state!=='recording')return;const remaining=target-ctx.currentTime;if(remaining>.012){timers.push(setTimeout(check,Math.max(15,remaining*1000)));return;}work();};timers.push(setTimeout(check,Math.max(0,(target-ctx.currentTime)*1000)));};
-  stage('stepReady');say(battle ? competitorLabel(battle.turn) + ', are you ready?' : freestyle?.players > 1 ? freestylePlayer() + ', are you ready?' : 'Are you ready?');
+  const player = battle ? competitorLabel(battle.turn) : freestyle?.players > 1 ? freestylePlayer() : '';
+  const readyMessage = player ? player + ', are you ready?' : 'Are you ready?';
+  stage('stepReady');say(readyMessage);
   for(let i=0;i<lead;i++)later(i,()=>{highlight(4+i);say('Get ready · '+(5+i));});
   later(lead,()=>{stage('stepListen');say('LISTEN — react naturally and remember the sounds. Recording is on.');});
   for(let i=0;i<phraseBeats;i++)later(lead+i,()=>highlight(i % 8));
-  for(let i=0;i<repeatLead;i++)later(lead+phraseBeats+i,()=>{stage('stepReady');highlight(4+i);say('YOUR TURN · '+(5+i));});
+  if (announceReady) later(repeatPrompt, () => {
+    stage('stepReady');
+    highlight(-1);
+    say(readyMessage);
+  });
+  for(let i=0;i<repeatLead;i++)later(repeatCountIn+i,()=>{stage('stepReady');highlight(4+i);say('YOUR TURN · '+(5+i));});
   later(moveStart,()=>{stage('stepMove');say(freestyle ? 'FREESTYLE — dance to the same excerpt!' : 'MATCH — the same sounds are playing again. Show your moves!');});
   for(let i=0;i<phraseBeats;i++)later(moveStart+i,()=>highlight(i % 8));
   later(total+.15,completeChallenge);
