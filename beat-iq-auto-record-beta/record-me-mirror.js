@@ -1,6 +1,6 @@
 /* BEAT IQ 623 — local-only Record Me challenge. */
 'use strict';
-let musicCapture, cameraStream, mediaRecorder, capturedStream, takeBlob, takeUrl, brandedTrack, brandFrame=0;
+let musicCapture, beatBoost, cameraStream, mediaRecorder, capturedStream, takeBlob, takeUrl, brandedTrack, brandFrame=0;
 let brandCanvas=null,brandDraw=null,brandOutro=null,outroTimer=0,takeScoreEmbedded=false,takeLogoEmbedded=false;
 const SCORE_REVEAL_MS=2200,RECORD_FPS=30,FRAME_INTERVAL=1000/RECORD_FPS;
 const challengeCaption='Hear it. Feel it. Move it. And excel in your musicality. #BeatIQ623 #BeatIQChallenge';
@@ -17,21 +17,20 @@ function cameraConstraints(wide,exact=false){return {facingMode:{[exact?'exact':
 let recordSequence=0, playSequence=0, startingPlay=false, busy=false, cameraPending=false, hiddenPage=false, completedTake=false, timingSession=null, timingResult=null, timingFrame=0;
 const controls=['play','next','level','palette','tempo','beatVolume','lead','redoTake','discardTake','saveTake','shareEligibility','shareTake','copyCaption','motionOpt','advanceLevel','nextRound','cameraFacing','mirrorCamera'];
 function applyBeatVolume(){
-  const percent=Math.max(20,Math.min(100,Number($('beatVolume').value)||100));
-  $('beatVolValue').textContent=percent+'%';
-  if(beatOutput){const gain=1.35*percent/100;
-    if(typeof beatOutput.gain.setTargetAtTime==='function')beatOutput.gain.setTargetAtTime(gain,ctx.currentTime,.02);
-    else beatOutput.gain.value=gain;
-  }
+  const percent = Number($('beatVolume').value);
+  $('beatVolValue').textContent = percent+'%';
+  if (!beatOutput || !beatBoost) return;
+  beatOutput.gain.setTargetAtTime(1.35 * Math.min(percent, 100) / 100, ctx.currentTime, .02);
+  beatBoost.gain.setTargetAtTime(Math.max(100, percent) / 100, ctx.currentTime, .02);
 }
 function initBeatOutput(){
   if(beatOutput)return;
-  beatOutput=ctx.createGain();applyBeatVolume();
+  beatOutput=ctx.createGain();beatBoost=ctx.createGain();applyBeatVolume();
   // A little midrange presence helps rhythm accents translate on phone speakers.
   const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=1450;presence.Q.value=.8;presence.gain.value=2.4;
   const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-12;compressor.knee.value=16;compressor.ratio.value=5;compressor.attack.value=.006;compressor.release.value=.16;
   const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.08;
-  beatOutput.connect(presence);presence.connect(compressor);compressor.connect(limiter);limiter.connect(ctx.destination);
+  beatOutput.connect(presence);presence.connect(compressor);compressor.connect(beatBoost);beatBoost.connect(limiter);limiter.connect(ctx.destination);
   if(typeof ctx.createMediaStreamDestination==='function'){
     musicCapture=ctx.createMediaStreamDestination();limiter.connect(musicCapture);
   }
@@ -43,7 +42,7 @@ function say(message){$('challengeStatus').textContent=message;}
 function readyCamera(){return !!cameraStream&&cameraStream.getVideoTracks().some(t=>t.readyState==='live');}
 function syncUI(){
   for(const id of controls) $(id).disabled=busy||startingPlay;
-  for(const id of ['play','next','level','palette','tempo','beatVolume','lead','motionOpt','cameraFacing','mirrorCamera']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
+  for(const id of ['play','next','level','palette','tempo','beatVolume','beatDelay','lead','motionOpt','cameraFacing','mirrorCamera']) $(id).disabled=busy||startingPlay||cameraPending||!!takeBlob;
   const cameraLocked=busy||startingPlay||cameraPending||!!takeBlob||!!battle?.done||(!battle&&soloFinished);
   $('cameraSelf').disabled=cameraLocked;$('cameraOther').disabled=cameraLocked;$('cameraPreviewToggle').disabled=cameraLocked;
   $('cameraSelf').setAttribute('aria-pressed',String($('cameraFacing').value==='user'));$('cameraOther').setAttribute('aria-pressed',String($('cameraFacing').value==='environment'));
@@ -457,13 +456,15 @@ function scheduleChallenge(run){
   const start = promptStart + (announceReady ? readyVoice(promptStart) : 0);
   const moveStart = lead + phraseBeats + repeatLead;
   const total = moveStart + phraseBeats;
+  const speakerDelay = Number($('beatDelay').value) / 1000;
+  const timingStart = start + speakerDelay;
   if (freestyle?.players > 1) {
-    const danceStart = start + moveStart * beat;
+    const danceStart = timingStart + moveStart * beat;
     const beats = Array.from({length: phraseBeats}, (_, index) => danceStart + index * beat);
-    startTiming(danceStart, start + total * beat, beats, beat);
+    startTiming(danceStart, timingStart + total * beat, beats, beat);
   } else if (!freestyle && $('motionOpt').checked) {
-    const flowWindows=pattern.filter(p=>p[3]>0).map(p=>({start:start+(moveStart+p[0])*beat,end:start+(moveStart+p[0]+p[3])*beat}));
-    startTiming(start+moveStart*beat,start+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>start+(moveStart+a)*beat),beat,flowWindows);
+    const flowWindows=pattern.filter(p=>p[3]>0).map(p=>({start:timingStart+(moveStart+p[0])*beat,end:timingStart+(moveStart+p[0]+p[3])*beat}));
+    startTiming(timingStart+moveStart*beat,timingStart+total*beat,[...new Set(pattern.map(p=>p[0]))].map(a=>timingStart+(moveStart+a)*beat),beat,flowWindows);
   }
   scheduleCountIn(start, lead, beat);
   scheduleCountIn(start + (lead + phraseBeats) * beat, repeatLead, beat);
@@ -476,7 +477,7 @@ function scheduleChallenge(run){
       sound(start+(moveStart+i)*beat,type,pitch,length?length*beat:undefined);
     }
   }
-  const later=(offset,work)=>{const target=start+offset*beat;const check=()=>{if(run!==recordSequence||!busy||mediaRecorder?.state!=='recording')return;const remaining=target-ctx.currentTime;if(remaining>.012){timers.push(setTimeout(check,Math.max(15,remaining*1000)));return;}work();};timers.push(setTimeout(check,Math.max(0,(target-ctx.currentTime)*1000)));};
+  const later=(offset,work)=>{const target=timingStart+offset*beat;const check=()=>{if(run!==recordSequence||!busy||mediaRecorder?.state!=='recording')return;const remaining=target-ctx.currentTime;if(remaining>.012){timers.push(setTimeout(check,Math.max(15,remaining*1000)));return;}work();};timers.push(setTimeout(check,Math.max(0,(target-ctx.currentTime)*1000)));};
   stage('stepReady');say(battle ? competitorLabel(battle.turn) + ', are you ready?' : freestyle?.players > 1 ? freestylePlayer() + ', are you ready?' : 'Are you ready?');
   for(let i=0;i<lead;i++)later(i,()=>{highlight(4+i);say('Get ready · '+(5+i));});
   later(lead,()=>{stage('stepListen');say('LISTEN — react naturally and remember the sounds. Recording is on.');});
@@ -706,8 +707,18 @@ async function shareVideo(){
     try{await navigator.share(data);say('Share sheet closed.');}catch(e){if(e.name!=='AbortError')say('Sharing unavailable. Save the video and share manually with permission.');}
   }else say('Direct video sharing is unavailable here. Save your video and share it manually with permission.');
 }
-try{const v=Number(localStorage.getItem('beat-iq-volume'));if(v>=20&&v<=100)$('beatVolume').value=String(v)}catch{}
+try{const v=Number(localStorage.getItem('beat-iq-volume'));if(v>=20&&v<=200)$('beatVolume').value=String(v)}catch{}
 $('beatVolume').oninput=()=>{applyBeatVolume();try{localStorage.setItem('beat-iq-volume',$('beatVolume').value)}catch{}};applyBeatVolume();
+const delaySetting = $('beatDelay');
+try {
+  const delay = Number(localStorage.getItem('beat-iq-speaker-delay'));
+  if (delay >= 0 && delay <= 400) delaySetting.value = String(delay);
+} catch {}
+$('beatDelayValue').textContent = delaySetting.value+' ms';
+delaySetting.oninput = () => {
+  $('beatDelayValue').textContent = delaySetting.value+' ms';
+  try { localStorage.setItem('beat-iq-speaker-delay',delaySetting.value); } catch {}
+};
 $('play').onclick=playAndRecord;
 $('finishTake').onclick=()=>finishRecording('Recording stopped. Review your take.');
 function focusPlay(){const button=$('play');$('recordChallenge').scrollIntoView({block:'start'});button.focus({preventScroll:true});}
@@ -829,7 +840,7 @@ function updateBattleControls(){
   $('finishBattle').hidden=!active;$('finishBattle').disabled=!active||busy||startingPlay||cameraPending||(!battle.completedRounds&&!finalTurn);
   $('finishBattle').textContent=active&&!battle.completedRounds&&!finalTurn?'Finish one full round to reveal a winner':'Finish early & reveal winner';
   if(battle){
-    for(const id of ['level','palette','tempo','beatVolume','lead','next','motionOpt','advanceLevel','nextRound'])$(id).disabled=true;
+    for(const id of ['level','palette','tempo','lead','next','motionOpt','advanceLevel','nextRound'])$(id).disabled=true;
     $('advanceLevel').hidden=true;$('nextRound').hidden=true;
     if(active&&valid){$('redoTake').disabled=true;$('discardTake').disabled=true;}
     if(battle.done){$('play').disabled=true;$('play').textContent='Battle complete';}
