@@ -795,6 +795,12 @@ function winnerIndices(b){const best=Math.max(...b.totals);return b.totals.flatM
 let battleRevealTimeout;
 $('battleReveal').addEventListener('close', () => {
   clearTimeout(battleRevealTimeout);
+  const video=$('battleRevealVideo');
+  video.onended=video.onerror=null;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  $('battleReveal').classList.remove('playing-winner-video');
   if (battle?.done) $('replayChampion').focus({preventScroll:true});
 });
 function showBattleReveal(){
@@ -812,8 +818,42 @@ function showBattleReveal(){
   dialog.style.setProperty('--reveal-delay',delay+'s');
   if(!dialog.open)dialog.showModal();
   clearTimeout(battleRevealTimeout);
-  battleRevealTimeout=setTimeout(()=>{if(dialog.open)dialog.close();},5000);
-  playChampion();
+  const winnerNumber=winners[0]+1;
+  const video=$('battleRevealVideo');
+  const fallback=()=>{
+    clearTimeout(battleRevealTimeout);
+    const wasPlaying=dialog.classList.contains('playing-winner-video');
+    dialog.classList.remove('playing-winner-video');
+    if(wasPlaying){
+      video.onended=video.onerror=null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    battleRevealTimeout=setTimeout(()=>{if(dialog.open)dialog.close();},5000);
+    playChampion();
+  };
+  if(tied || (isGroup && winnerNumber>2)){
+    fallback();
+    return;
+  }
+  stop();
+  const clipPath='./winner-clips/'+(isGroup?'Group':'Player')+'-'+winnerNumber+'-Wins.mp4';
+  dialog.classList.add('playing-winner-video');
+  video.onended=()=>{
+    dialog.close();
+    if(galleryClips.length && ctx?.state==='running' && beatOutput){
+      speakVoiceClip(ctx.currentTime+.1,loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder));
+    }
+  };
+  const onFailure=()=>{
+    if(dialog.open && dialog.classList.contains('playing-winner-video'))fallback();
+  };
+  video.onerror=onFailure;
+  video.setAttribute('aria-label',$('battleRevealHeading').textContent);
+  video.src=clipPath;
+  battleRevealTimeout=setTimeout(onFailure,8000);
+  video.play().then(()=>clearTimeout(battleRevealTimeout),onFailure);
 }
 function playChampion(){
   const freestyleResult = freestyle?.done && freestyle.rounds.length ? freestyle : null;
