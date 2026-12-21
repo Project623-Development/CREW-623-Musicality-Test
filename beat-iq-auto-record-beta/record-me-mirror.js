@@ -423,7 +423,7 @@ function loadVoiceClip(key,rate,data){
 function speakVoiceClip(t,buffer){
   const source=ctx.createBufferSource(),gain=ctx.createGain();
   source.buffer=buffer;
-  gain.gain.value=.65;source.connect(gain);gain.connect(beatOutput);source.start(t);nodes.push(source);
+  gain.gain.value=.9;source.connect(gain);gain.connect(beatOutput);source.start(t);nodes.push(source);
 }
 function readyVoice(t){
   const isGroup=!!battle?.teamSize;
