@@ -792,6 +792,69 @@ function battleSetup(value){
   return {players:Number(value),teamSize:0};
 }
 function winnerIndices(b){const best=Math.max(...b.totals);return b.totals.flatMap((s,i)=>s===best?[i]:[]);}
+let battleRevealTimeout;
+$('battleReveal').addEventListener('close', () => {
+  clearTimeout(battleRevealTimeout);
+  const video=$('battleRevealVideo');
+  video.onended=video.onerror=null;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  $('battleReveal').classList.remove('playing-winner-video');
+  if (battle?.done) $('replayChampion').focus({preventScroll:true});
+});
+function showBattleReveal(){
+  if(!battle?.done)return;
+  const dialog=$('battleReveal');
+  const winners=winnerIndices(battle);
+  const tied=winners.length>1;
+  const isGroup=Boolean(battle.teamSize);
+  const prefix=tied?coachChampionVoiceData['coach-winner-tie']:isGroup?coachGroupVoiceData['group-winner-prefix']:coachChampionVoiceData['coach-winner-player'];
+  const delay=tied?1.03:1.22+(prefix.length*.75-(prefix.match(/=*$/)[0].length))/12000;
+  $('battleRevealHeading').textContent=tied?'It’s a tie!':competitorLabel(winners[0])+' wins!';
+  $('battleRevealNames').textContent=tied?winners.map(index=>competitorLabel(index)).join(' & '):'';
+  $('battleRevealNames').hidden=!tied;
+  $('battleRevealScore').textContent=battle.totals[winners[0]]+' / '+(battle.completedRounds*100)+' points';
+  dialog.style.setProperty('--reveal-delay',delay+'s');
+  if(!dialog.open)dialog.showModal();
+  clearTimeout(battleRevealTimeout);
+  const winnerNumber=winners[0]+1;
+  const video=$('battleRevealVideo');
+  const fallback=()=>{
+    clearTimeout(battleRevealTimeout);
+    const wasPlaying=dialog.classList.contains('playing-winner-video');
+    dialog.classList.remove('playing-winner-video');
+    if(wasPlaying){
+      video.onended=video.onerror=null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    battleRevealTimeout=setTimeout(()=>{if(dialog.open)dialog.close();},5000);
+    playChampion();
+  };
+  if(tied || (isGroup && winnerNumber>2)){
+    fallback();
+    return;
+  }
+  stop();
+  const clipPath='./winner-clips/'+(isGroup?'Group':'Player')+'-'+winnerNumber+'-Wins.mp4';
+  dialog.classList.add('playing-winner-video');
+  video.onended=()=>{
+    dialog.close();
+    if(galleryClips.length && ctx?.state==='running' && beatOutput){
+      speakVoiceClip(ctx.currentTime+.1,loadVoiceClip('gallery-reminder',12000,galleryVoiceReminder));
+    }
+  };
+  const onFailure=()=>{
+    if(dialog.open && dialog.classList.contains('playing-winner-video'))fallback();
+  };
+  video.onerror=onFailure;
+  video.setAttribute('aria-label',$('battleRevealHeading').textContent);
+  video.src=clipPath;
+  battleRevealTimeout=setTimeout(onFailure,8000);
+  video.play().then(()=>clearTimeout(battleRevealTimeout),onFailure);
+}
 function playChampion(){
   const freestyleResult = freestyle?.done && freestyle.rounds.length ? freestyle : null;
   const result = battle?.done ? battle : freestyleResult;
@@ -870,7 +933,7 @@ function startBattle(){
 function rememberCompletedRound(){battle.completedRounds=battle.round;battle.completedTotals=battle.totals.slice();}
 function showBattleChampion(){
   battle.done=true;releaseCamera();syncUI();renderGallery();
-  say('Dance battle complete! Scroll below to save your videos. Unsaved videos disappear when you leave or reload the game.');$('gamePanel').scrollIntoView({block:'start'});playChampion();
+  say('Dance battle complete! Scroll below to save your videos. Unsaved videos disappear when you leave or reload the game.');$('gamePanel').scrollIntoView({block:'start'});showBattleReveal();
 }
 function acceptBattleScore(){
   if(!battle||battle.done||busy||startingPlay||cameraPending||!completedTake||!takeBlob||!Number.isFinite(timingResult?.percent))return;
@@ -902,7 +965,7 @@ function endBattle(){
   if(!battle.done&&!galleryClips.length&&!takeBlob&&!window.confirm('End this game and clear the scores?'))return;
   const prev=battle.previousLevel,previousStyle=battle.previousStyle,previousTempo=battle.previousTempo;battle=null;clearGallery();clearTake();releaseCamera();stop();$('level').value=prev;$('palette').value=previousStyle;$('tempo').value=previousTempo;$('bpm').value=previousTempo;generate();syncUI();say('Game ended. Choose solo or start a new battle.');
 }
-$('finishBattle').onclick=finishBattleEarly;$('replayChampion').onclick=playChampion;$('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
+$('finishBattle').onclick=finishBattleEarly;$('replayChampion').onclick=showBattleReveal;$('startBattle').onclick=startBattle;$('acceptBattle').onclick=acceptBattleScore;$('endBattle').onclick=endBattle;
 const priorLevelChange=$('level').onchange;$('level').onchange=()=>{priorLevelChange();if(takeBlob)clearTake();try{localStorage.setItem('beat-iq-game-level',$('level').value)}catch{}syncUI();};
 $('saveTake').onclick=saveVideo;$('shareTake').onclick=shareVideo;
 $('copyCaption').onclick=async()=>{try{await navigator.clipboard.writeText(challengeCaption);say('Caption copied. Paste it when sharing on an eligible account.');}catch(e){say(challengeCaption);}};
