@@ -104,6 +104,51 @@ main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not
 .beat-color label{display:grid;gap:.45rem;padding:.75rem 0 0}
 .beat-color select{width:100%}
  .membership-plans{display:grid;gap:.65rem;margin:1rem 0}.membership-plans>div{padding:.75rem;border:1px solid #5e5058;border-radius:.65rem}.membership-plans dt{font-weight:800}.membership-plans dd{margin:.25rem 0 0}
+#landingScreen:not([hidden]){
+  position:relative;isolation:isolate;box-sizing:border-box;display:grid;align-content:start;
+  justify-items:center;gap:clamp(.7rem,2vw,1.4rem);width:100%;min-height:clamp(380px,64vw,625px);
+  margin:.25rem auto 0;padding:clamp(2rem,7vw,5rem) .25rem 2rem;
+  border:1px solid #843647;border-radius:clamp(14px,3vw,28px);
+  background:#100b11;box-shadow:0 10px 48px #000a,0 0 28px #ff304329;
+  container-type:inline-size;
+}
+#landingScreen::before,#landingScreen::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+}
+#landingScreen::before{
+  background:linear-gradient(180deg,#110a11f5 0%,#110a11d9 13%,#110a1139 40%,transparent 73%,#100a11 100%),
+    url("./arcade-battle.webp") center 61% / cover no-repeat;
+}
+#landingScreen::after{
+  background:radial-gradient(ellipse at 50% 13%,#ff214b35,transparent 49%),
+    linear-gradient(122deg,transparent 15%,#ff304328 15.3%,transparent 16%,transparent 85%,#ff304328 85.3%,transparent 86%);
+}
+#landingTitle.arcade-wordmark{
+  margin:0;white-space:nowrap;text-align:center;font:italic 950 clamp(2.65rem,12cqw,7.2rem)/1 var(--arcade-type);
+  letter-spacing:-.06em;text-transform:uppercase;color:#fff8f4;
+  text-shadow:0 2px #1e0b13,0 4px #552335,0 9px 27px #000,0 0 29px #ff25455c;
+}
+#landingTitle em{color:var(--accent);text-shadow:0 2px #320a14,0 4px #6f1a2b,0 9px 27px #000,0 0 27px #ff30476b}
+#landingScreen .beat-entry-actions{display:flex;align-items:flex-start;justify-content:center;gap:clamp(.2rem,1cqw,.65rem);width:100%}
+#landingScreen .beat-entry-actions>button,#landingScreen .beat-color summary{
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+  min-height:44px;width:auto;margin:0;padding:.4em clamp(.22rem,1.25cqw,.8rem);
+  border:1px solid #8a6672;border-radius:.6rem;background:#1d141eec;color:#fff;
+  font-size:clamp(.57rem,3.05cqw,.95rem);font-weight:800;line-height:1.1;
+  text-align:center;white-space:nowrap;list-style:none;box-shadow:0 5px 14px #0009;
+}
+#landingScreen .beat-entry-actions>.beat-player{background:var(--accent);border-color:var(--accent);color:#160e12}
+#landingScreen .beat-entry-actions>button:disabled{opacity:.67;cursor:default}
+#landingScreen .beat-color{position:relative}
+#landingScreen .beat-color summary{cursor:pointer}
+#landingScreen .beat-color summary::-webkit-details-marker{display:none}
+#landingScreen .beat-color label{position:absolute;z-index:2;top:calc(100% + .45rem);right:0;display:grid;gap:.4rem;width:10rem;padding:.65rem;border:1px solid #8a6672;border-radius:.65rem;background:#21161f;color:#fff;font-size:.82rem}
+#landingScreen .beat-color select{width:100%;margin:0}
+@media(max-width:550px){
+  #landingScreen::before{background:
+    linear-gradient(180deg,#110a11 0%,transparent 19%,transparent 77%,#100a11 100%),
+    url("./arcade-battle.webp") center 68% / 125% auto no-repeat;}
+}
 .beat-entry :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 </style>
 <section id="landingScreen" class="launch-screen beat-entry" aria-labelledby="landingTitle">
