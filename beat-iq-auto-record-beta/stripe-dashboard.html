@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Stripe Dashboard | Beat IQ+ 623</title>
+<title>Administration | Beat IQ+ 623</title>
 <meta name="theme-color" content="#110d11">
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#110d11;color:#fff}
 body{margin:0;padding:clamp(1.2rem,5vw,3rem);background:radial-gradient(ellipse at top,#35151d,transparent 65%)}
-main{max-width:36rem;margin:auto}
+main{max-width:58rem;margin:auto}
 a{color:#ff9da5}
 a:focus-visible{outline:2px solid white;outline-offset:4px}
 section{margin-top:1.5rem;padding:clamp(1.2rem,5vw,2rem);background:#191419;border:1px solid #8a3b47;border-radius:1rem}
@@ -17,6 +17,12 @@ h1{margin:.4em 0;font-size:clamp(2rem,7vw,3.1rem);line-height:1.05}
 p{line-height:1.5;color:#e9dce0}
 .brand{font-weight:850;letter-spacing:.05em}
 .dashboard{display:inline-block;margin-top:.4rem;padding:.85rem 1.15rem;background:#ff6a75;color:#17080a;border-radius:.65rem;font-weight:800;text-decoration:none}
+
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem;padding:0;list-style:none}
+.plans li{padding:1rem;border:1px solid #8a3b47;border-radius:.75rem;background:#24151c}
+.plans h3,.plans p{margin:.35rem 0}
+.price strong{font-size:1.55rem;color:#fff}
+.poster{display:block;width:min(100%,31rem);height:auto;margin:1rem auto 0;border-radius:.75rem}
 </style>
 </head>
 <body>
@@ -24,9 +30,18 @@ p{line-height:1.5;color:#e9dce0}
 <a href="./">‹ Back to Beat IQ+</a>
 <section aria-labelledby="title">
 <span class="brand">BEAT IQ<sup>+</sup> 623</span>
-<h1 id="title">Stripe Dashboard</h1>
+<h1 id="title">Administration Dashboard</h1>
 <p>Sign in to your Stripe account to manage plans, subscriptions, payments, and payouts.</p>
 <a class="dashboard" href="https://dashboard.stripe.com/">Open Stripe Dashboard</a>
+</section>
+<section aria-labelledby="pricing-title">
+<h2 id="pricing-title">Monthly subscription pricing</h2>
+<p>All Plus plans include Test Your Sight and Freestyle to My Song. Solo and Dance Battle are free.</p>
+<ul class="plans"><li><h3>Individual</h3><p class="price"><strong>$4.99</strong> per month</p><p>1 account</p></li>
+<li><h3>Family</h3><p class="price"><strong>$9.99</strong> per month</p><p>Up to 5 accounts in one household</p></li>
+<li><h3>Studio</h3><p class="price"><strong>$29.99</strong> per month, per location</p><p>Up to 10 staff accounts per studio location, with classroom use</p></li></ul>
+<p>Customer checkout is pending setup in Stripe.</p>
+<img class="poster" src="./beat-iq-pricing.webp" width="900" height="1125" alt="Beat IQ+ monthly pricing poster showing the three plans listed above" loading="lazy">
 </section>
 </main>
 </body>
