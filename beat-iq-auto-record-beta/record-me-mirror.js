@@ -988,6 +988,7 @@ window.addEventListener('pageshow', () => {
 });
 
 // Game entry flow: no camera or narration starts automatically at launch.
+let freePlayOnly=false;
 let appScreen='landing',guideSpeech=[],guideTrigger=null,guideGeneration=0;
 const guideSegments=[
  'Ready to smash the beats? Press Play and Record, and allow camera access if asked.',
@@ -1002,7 +1003,13 @@ function showAppScreen(screen){
   appScreen=screen;document.body.classList.toggle('game-active',screen==='game');
   for(const id of ['landing','welcome','studio','membership','mode','game']) $(id+'Screen').hidden=id!==screen;
   if(screen==='mode'){$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');$('soloSetup').hidden=true;$('chooseSolo').setAttribute('aria-expanded','false');}
-  if(screen==='mode') closeFreestyleSetup();
+  if(screen==='mode'){
+    closeFreestyleSetup();
+    $('chooseSight').hidden=freePlayOnly;
+    $('chooseFreestyle').hidden=freePlayOnly;
+    $('modeTitle').textContent=freePlayOnly?'Free Play':'Choose your game';
+    $('backWelcome').textContent=freePlayOnly?'‹ Home':'Back to welcome';
+  }
   if(screen==='game')$('gameModeLabel').textContent=freestyle?'Freestyle to My Song':battle?(battle.teamSize?Array(battle.players).fill(battle.teamSize).join(' vs ')+' · Group battle':'Multiplayer · '+battle.players+' players'):'Solo';
   const heading=$(({landing:'landingTitle',welcome:'welcomeTitle',studio:'studioTitle',membership:'membershipTitle',mode:'modeTitle',game:'changeMode'})[screen]);
   heading.focus({preventScroll:true});window.scrollTo(0,0);
@@ -1100,7 +1107,14 @@ $('chooseFreestyle').onclick = event => {
   $('freestyleFile').focus();
 };
 $('freestyleSetup').onsubmit = startFreestyle;
-$('openMembers').onclick=()=>showAppScreen('welcome');
+$('openFreePlay').onclick=()=>{
+  freePlayOnly=true;
+  showAppScreen('mode');
+};
+$('openMembers').onclick=()=>{
+  freePlayOnly=false;
+  showAppScreen('welcome');
+};
 $('openStudio').onclick=()=>showAppScreen('studio');
 $('playerBack').onclick=()=>showAppScreen('landing');
 $('studioBack').onclick=()=>showAppScreen('landing');
@@ -1113,7 +1127,7 @@ landingTheme.addEventListener('change',()=>{
 });
 settingsTheme.addEventListener('change',()=>{landingTheme.value=settingsTheme.value;});
 $('enterGame').onclick=()=>showAppScreen('mode');
-$('backWelcome').onclick=()=>showAppScreen('welcome');
+$('backWelcome').onclick=()=>showAppScreen(freePlayOnly?'landing':'welcome');
 $('chooseSolo').onclick=()=>{closeFreestyleSetup();const opened=$('soloSetup').hidden;$('soloSetup').hidden=!opened;$('chooseSolo').setAttribute('aria-expanded',String(opened));$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');if(opened)$('soloStartLevel').focus();};
 $('startSolo').onclick=()=>{$('playerCount').value='1';startBattle();showAppScreen('game');};
 $('chooseMulti').onclick=()=>{closeFreestyleSetup();$('soloSetup').hidden=true;$('chooseSolo').setAttribute('aria-expanded','false');const opened=!$('multiSetup').hidden;$('multiSetup').hidden=opened;$('chooseMulti').setAttribute('aria-expanded',String(!opened));if(!opened){if(battleSetup($('playerCount').value).players<2)$('playerCount').value='2';$('teamHelp').hidden=!battleSetup($('playerCount').value).teamSize;$('battleStyle').value=$('palette').value;$('playerCount').focus();}};
