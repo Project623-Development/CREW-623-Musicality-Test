@@ -1000,11 +1000,11 @@ const guideSegments=[
 ];
 function showAppScreen(screen){
   appScreen=screen;document.body.classList.toggle('game-active',screen==='game');
-  for(const id of ['landing','welcome','studio','mode','game']) $(id+'Screen').hidden=id!==screen;
+  for(const id of ['landing','welcome','studio','membership','mode','game']) $(id+'Screen').hidden=id!==screen;
   if(screen==='mode'){$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');$('soloSetup').hidden=true;$('chooseSolo').setAttribute('aria-expanded','false');}
   if(screen==='mode') closeFreestyleSetup();
   if(screen==='game')$('gameModeLabel').textContent=freestyle?'Freestyle to My Song':battle?(battle.teamSize?Array(battle.players).fill(battle.teamSize).join(' vs ')+' · Group battle':'Multiplayer · '+battle.players+' players'):'Solo';
-  const heading=$(({landing:'landingTitle',welcome:'welcomeTitle',studio:'studioTitle',mode:'modeTitle',game:'changeMode'})[screen]);
+  const heading=$(({landing:'landingTitle',welcome:'welcomeTitle',studio:'studioTitle',membership:'membershipTitle',mode:'modeTitle',game:'changeMode'})[screen]);
   heading.focus({preventScroll:true});window.scrollTo(0,0);
 }
 function returnToModes(){
@@ -1100,7 +1100,7 @@ $('chooseFreestyle').onclick = event => {
   $('freestyleFile').focus();
 };
 $('freestyleSetup').onsubmit = startFreestyle;
-$('openPlayer').onclick=()=>showAppScreen('welcome');
+$('openMembers').onclick=()=>showAppScreen('welcome');
 $('openStudio').onclick=()=>showAppScreen('studio');
 $('playerBack').onclick=()=>showAppScreen('landing');
 $('studioBack').onclick=()=>showAppScreen('landing');
