@@ -1,9 +1,12 @@
+let membershipReturnScreen = 'welcome';
+let membershipTrigger = null;
+
 function showPremiumModeNotice(title, trigger) {
-  const modal = document.getElementById('premiumModeNotice');
-  document.getElementById('premiumModeTitle').textContent = title;
-  if (modal.open) return;
-  modal.addEventListener('close', () => trigger?.focus(), {once:true});
-  modal.showModal();
+  membershipReturnScreen = appScreen;
+  membershipTrigger = trigger;
+  document.getElementById('membershipRequirement').textContent =
+    title + ' requires a paid Beat IQ+ membership.';
+  showAppScreen('membership');
 }
 
 (() => {
@@ -17,6 +20,11 @@ function showPremiumModeNotice(title, trigger) {
   for (const [id, title] of [['homeFreestyle', 'Freestyle to My Song'], ['homeSightLocked', 'Test Your Sight']]) {
     element(id).addEventListener('click', event => showPremiumModeNotice(title, event.currentTarget));
   }
+  element('membershipBack').addEventListener('click', () => {
+    showAppScreen(membershipReturnScreen);
+    membershipTrigger?.focus();
+    membershipTrigger = null;
+  });
   const settings = document.querySelector('.arcade-settings');
   document.addEventListener('click', event => {
     if (settings.open && !settings.contains(event.target)) settings.open = false;
