@@ -123,7 +123,12 @@ main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not
   background:radial-gradient(ellipse at 50% 13%,#ff214b35,transparent 49%),
     linear-gradient(122deg,transparent 15%,#ff304328 15.3%,transparent 16%,transparent 85%,#ff304328 85.3%,transparent 86%);
 }
-#landingTitle.arcade-wordmark{margin:0;width:min(88%,30rem)}
+.beat-landing-logo{position:relative;width:min(88%,30rem)}
+#landingTitle.arcade-wordmark{margin:0}
+.beat-admin-shortcut{
+  position:absolute;z-index:1;left:63%;top:73%;transform:translate(-50%,-50%);
+  width:44px;height:44px;border-radius:.4rem;
+}
 #landingTitle img{display:block;width:100%;height:auto;mix-blend-mode:screen;filter:hue-rotate(var(--logo-hue,0deg)) saturate(var(--logo-saturation,1)) brightness(var(--logo-brightness,1)) drop-shadow(0 .22rem .65rem #140008)}
 #landingScreen .beat-entry-actions{display:flex;align-items:flex-start;justify-content:center;gap:clamp(.2rem,1cqw,.65rem);width:100%}
 #landingScreen .beat-entry-actions>button,#landingScreen .beat-color summary{
@@ -134,7 +139,6 @@ main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not
   text-align:center;white-space:nowrap;list-style:none;box-shadow:0 5px 14px #0009;
 }
 #landingScreen .beat-entry-actions>.beat-player{background:var(--accent);border-color:var(--accent);color:#160e12}
-#landingScreen .beat-entry-actions>button:disabled{opacity:.67;cursor:default}
 #landingScreen .beat-color{position:relative}
 #landingScreen .beat-color summary{cursor:pointer}
 #landingScreen .beat-color summary::-webkit-details-marker{display:none}
@@ -148,12 +152,14 @@ main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not
 .beat-entry :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 </style>
 <section id="landingScreen" class="launch-screen beat-entry" aria-labelledby="landingTitle">
-  <h2 id="landingTitle" class="arcade-wordmark" tabindex="-1"><img src="./beat-iq-plus-dancer-logo.webp" width="830" height="650" alt="Beat IQ+ 623" fetchpriority="high"></h2>
+  <div class="beat-landing-logo">
+    <h2 id="landingTitle" class="arcade-wordmark" tabindex="-1"><img src="./beat-iq-plus-dancer-logo.webp" width="830" height="650" alt="Beat IQ+ 623" fetchpriority="high"></h2>
+    <a class="beat-admin-shortcut" href="https://dashboard.stripe.com/" aria-label="Administration: open Stripe Dashboard"></a>
+  </div>
   <div class="beat-entry-actions">
     <button id="openFreePlay" class="beat-player" type="button">Free Play</button>
     <button id="openMembers" type="button">Members</button>
     <button id="openStudio" type="button">Studio</button>
-    <button type="button" disabled>Administration</button>
     <details class="beat-color">
       <summary>Color Scheme</summary>
       <label for="landingTheme">Choose a color scheme <select id="landingTheme"><option selected>Red</option><option>Orange</option><option>Yellow</option><option>Green</option><option>Blue</option><option>Indigo</option><option>Violet</option><option>Pink</option><option>Silver</option><option>Gold</option><option>Rose Gold</option><option>Platinum</option><option>White</option></select></label>
