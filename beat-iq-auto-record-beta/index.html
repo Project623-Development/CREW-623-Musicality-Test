@@ -123,12 +123,8 @@ main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not
   background:radial-gradient(ellipse at 50% 13%,#ff214b35,transparent 49%),
     linear-gradient(122deg,transparent 15%,#ff304328 15.3%,transparent 16%,transparent 85%,#ff304328 85.3%,transparent 86%);
 }
-#landingTitle.arcade-wordmark{
-  margin:0;white-space:nowrap;text-align:center;font:italic 950 clamp(2.65rem,12cqw,7.2rem)/1 var(--arcade-type);
-  letter-spacing:-.06em;text-transform:uppercase;color:#fff8f4;
-  text-shadow:0 2px #1e0b13,0 4px #552335,0 9px 27px #000,0 0 29px #ff25455c;
-}
-#landingTitle em{color:var(--accent);text-shadow:0 2px #320a14,0 4px #6f1a2b,0 9px 27px #000,0 0 27px #ff30476b}
+#landingTitle.arcade-wordmark{margin:0;width:min(96%,58rem)}
+#landingTitle img{display:block;width:100%;height:auto;mix-blend-mode:screen;mask-image:linear-gradient(#000 88%,transparent);filter:drop-shadow(0 .22rem .65rem #140008)}
 #landingScreen .beat-entry-actions{display:flex;align-items:flex-start;justify-content:center;gap:clamp(.2rem,1cqw,.65rem);width:100%}
 #landingScreen .beat-entry-actions>button,#landingScreen .beat-color summary{
   display:flex;align-items:center;justify-content:center;box-sizing:border-box;
@@ -152,7 +148,7 @@ main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not
 .beat-entry :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 </style>
 <section id="landingScreen" class="launch-screen beat-entry" aria-labelledby="landingTitle">
-  <h2 id="landingTitle" class="arcade-wordmark" tabindex="-1">Beat IQ<sup>+</sup> <em>623</em></h2>
+  <h2 id="landingTitle" class="arcade-wordmark" tabindex="-1"><img src="./beat-iq-plus-original-wordmark.webp" width="960" height="181" alt="Beat IQ+ 623" fetchpriority="high"></h2>
   <div class="beat-entry-actions">
     <button id="openFreePlay" class="beat-player" type="button">Free Play</button>
     <button id="openMembers" type="button">Members</button>
