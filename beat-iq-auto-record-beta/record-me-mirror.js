@@ -999,6 +999,10 @@ const guideSegments=[
  'When your game is finished, scroll down to save your favorite videos before you leave. Have fun! Let’s smash those beats!'
 ];
 function showAppScreen(screen){
+  if(['welcome','mode','game'].includes(screen) && !window.beatIqAccounts?.canPlay()){
+    window.beatIqAccounts?.open();
+    return;
+  }
   appScreen=screen;document.body.classList.toggle('game-active',screen==='game');
   for(const id of ['landing','welcome','studio','membership','mode','game']) $(id+'Screen').hidden=id!==screen;
   if(screen==='mode'){$('multiSetup').hidden=true;$('chooseMulti').setAttribute('aria-expanded','false');$('soloSetup').hidden=true;$('chooseSolo').setAttribute('aria-expanded','false');}
@@ -1100,7 +1104,7 @@ $('chooseFreestyle').onclick = event => {
   $('freestyleFile').focus();
 };
 $('freestyleSetup').onsubmit = startFreestyle;
-$('openMembers').onclick=()=>showAppScreen('welcome');
+$('openMembers').onclick=()=>window.beatIqAccounts.open();
 $('openStudio').onclick=()=>showAppScreen('studio');
 $('playerBack').onclick=()=>showAppScreen('landing');
 $('studioBack').onclick=()=>showAppScreen('landing');
