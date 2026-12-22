@@ -1,3 +1,5 @@
-// Set these to the dedicated Beat IQ+ Supabase project before release.
-// The publishable key is intentionally public. Keep privileged keys off the client.
-window.beatIqAccountsConfig = { url: '', publishableKey: '' };
+// This publishable key is safe to use in the browser.
+window.beatIqAccountsConfig = {
+  url: "https://tunvtrvfpfbswtbsqofl.supabase.co",
+  publishableKey: "sb_publishable_CgaHepaMDtYN0iBFmyfclQ_k9BkG268"
+};
