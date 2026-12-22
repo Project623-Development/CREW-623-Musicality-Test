@@ -2,6 +2,9 @@
   const landing = document.getElementById('landingScreen');
   const audio = document.getElementById('landingMusic');
   const button = document.getElementById('landingMusicToggle');
+  const promoButton = document.getElementById('watchBattle');
+  const promoDialog = document.getElementById('watchBattleDialog');
+  const promo = document.getElementById('watchBattleVideo');
   const preferenceKey = 'beat-iq-home-music';
   let wantsMusic = true;
   let suspended = false;
@@ -14,7 +17,7 @@
   }
 
   function sync() {
-    if (landing.hidden || document.hidden || suspended || !wantsMusic || failed) {
+    if (landing.hidden || promoDialog.open || document.hidden || suspended || !wantsMusic || failed) {
       audio.pause();
       return;
     }
@@ -27,6 +30,16 @@
     try { localStorage.setItem(preferenceKey, wantsMusic ? 'on' : 'off'); } catch {}
     sync();
   });
+  promoButton.addEventListener('click', () => {
+    if (promoDialog.open) return;
+    promoDialog.showModal();
+    sync();
+    promo.play().catch(() => {});
+  });
+  promoDialog.addEventListener('close', () => {
+    promo.pause();
+    sync();
+  });
   audio.addEventListener('play', updateLabel);
   audio.addEventListener('pause', updateLabel);
   audio.addEventListener('error', () => {
@@ -35,7 +48,7 @@
   });
   new MutationObserver(sync).observe(landing, {attributes:true, attributeFilter:['hidden']});
   document.addEventListener('visibilitychange', sync);
-  window.addEventListener('pagehide', () => { suspended = true; sync(); });
+  window.addEventListener('pagehide', () => { suspended = true; promo.pause(); sync(); });
   window.addEventListener('pageshow', () => { suspended = false; sync(); });
   sync();
 })();
