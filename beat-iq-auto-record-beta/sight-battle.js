@@ -24,6 +24,7 @@
   let game, stream, recorder, canvasTrack, clipUrl, generation = 0, frameId;
   let batchUrl, downloadGeneration = 0, compiledUrl, compilation, winnerCapture;
   let stage = 'create', busy = false;
+  const allVideoDownload=createAllVideoDownload(get('sightSaveAllVideos'),get('sightAllVideosStatus'),clip=>clip.filename,'BEAT-IQ-623-All-Sight-Battle-Videos.zip');
 
   function status(message) {
     get('sightStatus').textContent = message;
@@ -137,6 +138,7 @@
     get('compileSightVideo').disabled = false;
     get('sightCompileStatus').textContent = '';
     resetBatchDownload();
+    allVideoDownload.update([]);
     if (game) game.recordings.forEach(clip => URL.revokeObjectURL(clip.url));
     get('sightDownloads').replaceChildren();
     get('sightRecordings').hidden = true;
@@ -735,6 +737,7 @@
   }
 
   function renderSightDownloads() {
+    allVideoDownload.update(game.recordings);
     get('sightRecordings').hidden = !game.recordings.length;
     const highlightClip = game.recordings.find(clip => clip.winner) ??
       game.recordings.findLast(clip => clip.label.endsWith('Copy and reaction'));

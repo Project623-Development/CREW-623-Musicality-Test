@@ -569,6 +569,7 @@ function finishRecording(message){
 }
 // Session-only clip gallery. No upload, database, or persistent browser storage.
 let galleryClips=[],gallerySelected=new Set(),gallerySequence=0,galleryPreviewUrl=null,galleryCurrentId=null,galleryZipBlob=null,galleryZipSignature='',galleryZipBuilding=false,galleryZipGeneration=0;
+const galleryAllDownload=createAllVideoDownload($('gallerySaveAllVideos'),$('galleryAllVideosStatus'),galleryFilename,'BEAT-IQ-623-All-Videos.zip');
 function galleryReady(){return freestyle ? freestyle.done || galleryClips.length > 0 : battle ? !!battle.done : soloFinished;}
 function galleryClipTitle(clip){if (clip.freestyle) return 'Freestyle · '+clip.label+' · Round '+clip.round+' · Take '+clip.attempt;return clip.solo?'Level '+clip.level+' · Attempt '+clip.attempt:clip.label+' · Round '+clip.round;}
 function clearGalleryPreview(){
@@ -577,6 +578,7 @@ function clearGalleryPreview(){
   if(galleryPreviewUrl)URL.revokeObjectURL(galleryPreviewUrl);galleryPreviewUrl=null;
 }
 function updateGallerySelection(){
+  galleryAllDownload.update(galleryReady()?galleryClips:[]);
   const count=gallerySelected.size;
   $('gallerySaveSelected').disabled=!count;
   $('gallerySaveSelected').textContent=count?'Save next selected ('+count+')':'Save next selected';
@@ -648,6 +650,59 @@ async function makeSelectedZip(clips,onProgress=()=>{},filename=galleryFilename)
  if(offset+centralSize+22>=0xffffffff)throw Error('Select a smaller batch of videos.');
  const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,clips.length,true);e.setUint16(10,clips.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
  return new Blob([...parts,...central,end],{type:'application/zip'});
+}
+// Prepare a local archive before the tap so the actual download runs in a
+// user gesture, including on browsers that expire activation during ZIP work.
+function createAllVideoDownload(button, status, filename, archiveName) {
+  let clips=[], archive=null, generation=0, preparing=false;
+  function render(){
+    button.disabled=!clips.length||preparing;
+    button.textContent=preparing?'Preparing all videos…':clips.length?'Save All Videos ('+clips.length+')':'Save All Videos';
+  }
+  function download(){
+    if(!archive||!clips.length)return;
+    const url=URL.createObjectURL(archive),link=document.createElement('a');
+    link.href=url;link.download=archiveName;document.body.append(link);
+    link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='Download requested. Open Files > Downloads and tap the ZIP to extract every video.';
+  }
+  async function prepare(downloadWhenReady=false){
+    if(preparing||!clips.length)return;
+    const run=++generation, snapshot=clips.slice();
+    preparing=true;archive=null;render();
+    status.textContent='Preparing '+snapshot.length+' recordings…';
+    try{
+      const names=new Map(),used=new Set();
+      snapshot.forEach(clip=>{
+        const original=filename(clip);let name=original,n=2;
+        const dot=original.lastIndexOf('.'),stem=dot<0?original:original.slice(0,dot),ext=dot<0?'':original.slice(dot);
+        while(used.has(name))name=stem+'-'+(n++)+ext;
+        used.add(name);names.set(clip,name);
+      });
+      const zip=await makeSelectedZip(snapshot,(done,total)=>{
+        if(run!==generation)throw Error('Gallery changed');
+        status.textContent='Preparing '+done+' of '+total+' recordings…';
+      },clip=>names.get(clip));
+      if(run!==generation)return;
+      archive=zip;
+      status.textContent='All '+snapshot.length+' recordings are ready to save in one ZIP.';
+      if(downloadWhenReady&&navigator.userActivation?.isActive)download();
+    }catch(e){
+      if(run===generation)status.textContent='Could not prepare all videos. Tap Save All Videos to retry, or save clips individually.';
+    }finally{
+      if(run===generation){preparing=false;render();}
+    }
+  }
+  button.onclick=()=>{if(archive)download();else prepare(true);};
+  render();
+  return {
+    update(next){
+      if(next.length===clips.length&&next.every((clip,i)=>clip===clips[i]))return;
+      generation++;clips=next.slice();archive=null;preparing=false;
+      status.textContent='';render();
+      if(clips.length)prepare();
+    }
+  };
 }
 function downloadSelectedZip(){
  if(!galleryReady()||!galleryZipBlob||galleryZipSignature!==selectedGallerySignature())return;
