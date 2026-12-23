@@ -1124,6 +1124,9 @@ landingTheme.value=settingsTheme.value;
 landingTheme.addEventListener('change',()=>{
   settingsTheme.value=landingTheme.value;
   settingsTheme.dispatchEvent(new Event('change'));
+  const colorPicker = landingTheme.closest('details');
+  colorPicker.open = false;
+  colorPicker.querySelector('summary').focus();
 });
 settingsTheme.addEventListener('change',()=>{landingTheme.value=settingsTheme.value;});
 $('enterGame').onclick=()=>showAppScreen('mode');
