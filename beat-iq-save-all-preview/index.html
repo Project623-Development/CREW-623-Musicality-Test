@@ -1,0 +1,520 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beat IQ+</title><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v2.png"><link rel="icon" type="image/png" href="./apple-touch-icon-v2.png"><link rel="manifest" href="./manifest.webmanifest?v=plus-2"><meta name="theme-color" content="#090909"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BEAT IQ 623"><style>body{background:#111;color:#eee;font:17px system-ui;padding:24px}main{max-width:560px;margin:auto}h1{font-size:42px;margin:0}em{color:#dfb84e;font-style:normal}button,select{background:#29292e;color:white;border:1px solid #777;border-radius:12px;padding:14px;font:inherit}button{width:100%;margin:6px 0}#play{background:#dfb84e;color:#111;font-weight:bold}label{display:block;margin:18px 0}input[type=range]{width:100%;accent-color:#dfb84e}#counts{display:flex;gap:5px;margin:24px 0}#counts span{flex:1;text-align:center;padding:12px 0;background:#29292e;border-radius:8px}#counts .on{background:#dfb84e;color:#111} :root{--accent:#dfb84e;color-scheme:dark}*{box-sizing:border-box}body{margin:0;padding:18px 12px 32px;background:radial-gradient(ellipse at top,#343027 0,transparent 45%),repeating-linear-gradient(0deg,transparent 0 34px,#ffffff08 35px 36px),repeating-linear-gradient(90deg,#101010 0 90px,#181818 91px 93px);min-height:100vh}main{position:relative;max-width:560px}header{text-align:center;padding:22px 8px 8px;position:relative}h1{font-size:clamp(38px,10vw,65px);font-style:italic;font-weight:1000;letter-spacing:-2px;text-shadow:0 3px #666,0 5px #000;color:#eee}em{color:var(--accent)}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--accent);font-weight:bold}header p{font-size:13px;color:#ddd;margin:14px 0}.wave{height:48px;display:flex;align-items:center;justify-content:center;gap:3px}.wave i{width:4px;background:var(--accent);box-shadow:0 0 9px var(--accent);border-radius:2px}.panel{padding:16px;border:1px solid var(--accent);border-radius:16px;background:#101010ed;box-shadow:0 0 24px #000}.panel h2{margin:0;font-size:23px;text-transform:uppercase}.sub{color:#bbb;font-size:12px;margin:6px 0}.panel label{margin:14px 0}button{border-color:var(--accent)}#play,#counts .on{background:var(--accent);color:#111}input[type=range]{accent-color:var(--accent)}footer{text-align:center}footer label{display:inline-flex;gap:8px;align-items:center;font-size:12px}#theme{width:auto;field-sizing:content;padding:5px 7px;font-size:12px;border-color:var(--accent);border-radius:7px}body:before,body:after{content:"";position:fixed;top:25%;width:130px;height:250px;z-index:-1;opacity:.3;background:radial-gradient(circle at 50% 35%,#111 0 12%,var(--accent) 13% 14%,#111 15% 23%,#777 24% 25%,#111 26% 33%,transparent 34%),radial-gradient(circle at 50% 75%,#111 0 18%,#999 19% 20%,#111 21% 31%,var(--accent) 32% 33%,transparent 34%);border:2px solid #777;transform:rotate(-12deg);left:0}body:after{left:auto;right:0;transform:rotate(12deg)}@media(max-width:600px){.panel{padding:14px}body:before,body:after{width:72px;height:145px;top:4%;opacity:.22}header{padding-top:12px}} .art-header{padding:0;margin:0 0 10px}.art-crop{width:100%;aspect-ratio:1536/410;overflow:hidden;border-radius:12px;position:relative;background:#090909}.art-crop img{display:block;width:100%;height:auto;filter:hue-rotate(var(--art-hue,0deg)) saturate(var(--art-sat,1));}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}main{max-width:760px}.panel{max-width:560px;margin:auto} @media(max-width:600px){.art-crop{aspect-ratio:1120/365}.art-crop img{width:137.14%;max-width:none;margin-left:-18.57%}} #replayChampion{width:100%;margin-top:8px;background:var(--accent);color:#111;font-weight:900}#battleInfo.champion{font-size:clamp(19px,5vw,27px);font-weight:900;font-style:italic;color:var(--accent);text-align:center;text-shadow:0 0 16px color-mix(in srgb,var(--accent) 65%,transparent)}#battleScores .winner{border-color:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 35%,transparent)}
+.play-actions{display:flex;gap:8px;align-items:stretch;margin-top:5px}.play-actions button{flex:1;min-width:0;margin:3px 0!important}.play-actions #acceptBattle{background:var(--accent);color:#101010;font-weight:900;padding:12px 8px;font-size:clamp(13px,3.7vw,17px)}.play-actions #acceptBattle[hidden],#saveTake[hidden],#finishBattle[hidden]{display:none!important}.play-actions #play{font-size:clamp(14px,4vw,20px)!important;padding:12px 7px!important}.play-actions #acceptBattle:disabled{opacity:.48}#saveTake{padding:9px;font-size:13px;margin:2px 0 4px}#finishBattle{font-size:13px;padding:8px;margin-top:6px}
+.gallery{scroll-margin-top:10px}.gallery h2{color:var(--accent)}.gallery-actions{display:flex;gap:8px}.gallery-actions button{flex:1;font-size:13px;padding:8px}.gallery-card{border:1px solid #555;border-radius:12px;padding:10px;margin:8px 0;background:#141414}.gallery-card label{display:flex;align-items:center;gap:8px;margin:0;font-weight:800}.gallery-card input{accent-color:var(--accent);width:18px;height:18px}.gallery-card .sub{margin:4px 0}.gallery-card .gallery-actions button{width:auto}.gallery-card .save-clip{background:var(--accent);color:#111;font-weight:800}#galleryPreview{width:100%;max-height:300px;border-radius:12px;background:#111}#galleryPreview[hidden],#galleryPreviewLabel[hidden],#videoGallery[hidden]{display:none!important}
+.gallery-warning{border:1px solid var(--accent);border-radius:10px;padding:10px;color:var(--accent);font-size:13px;line-height:1.4;background:#171717;margin:8px 0}.gallery-warning strong{display:block;color:var(--accent);font-size:15px;margin-bottom:3px}
+.camera-frame .live-brand{left:auto;right:12px;display:flex;align-items:center;gap:6px;padding:3px 7px;line-height:1}.camera-frame .live-brand img{display:block;width:30px;height:30px;border-radius:6px;object-fit:contain}.camera-frame .live-brand[hidden]{display:none!important}
+</style><style>
+.challenge{margin:16px auto 0;max-width:560px;border-color:var(--accent);overflow:hidden}.challenge-head{display:flex;gap:12px;align-items:center;justify-content:space-between}.challenge h2{font-style:italic;letter-spacing:-.5px}.challenge .tag{font-size:10px;color:var(--accent);text-transform:uppercase;font-weight:900;letter-spacing:1px}.challenge .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}.challenge .step{background:#202020;border:1px solid #3b3b3b;border-radius:10px;padding:10px 6px;text-align:center;font-size:12px;font-weight:800}.challenge .step.active{color:#111;background:var(--accent);border-color:var(--accent)}.camera-frame{position:relative;aspect-ratio:3/4;max-height:440px;margin:0 auto 12px;border:1px solid #444;border-radius:13px;background:#171717;display:grid;place-items:center;overflow:hidden}.camera-frame video{width:100%;height:100%;object-fit:contain;background:#111}.camera-frame video[hidden]{display:none}.camera-frame video.live{transform:scaleX(-1)}.camera-frame .placeholder{text-align:center;color:#aaa;padding:24px}.camera-frame .placeholder strong{display:block;color:#eee;font-size:22px;margin-bottom:5px}.camera-frame .overlay{position:absolute;bottom:12px;left:12px;background:#000b;color:#fff;border-radius:9px;padding:7px 10px;font-weight:900;font-size:11px;letter-spacing:.7px;pointer-events:none}.camera-frame .rec{position:absolute;top:12px;right:12px;background:#d82037;color:white;border-radius:20px;padding:6px 12px;font-weight:900;font-size:12px}.challenge button{font-weight:750}.challenge .record{background:#ee2857;color:white;border-color:#ee2857;font-size:20px}.challenge .record:disabled{opacity:.45}.challenge button:disabled{opacity:.45;cursor:not-allowed}.challenge .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.challenge .actions button{margin:0}.challenge .privacy{font-size:12px;line-height:1.5;color:#bbb}.challenge .review-check{display:flex;align-items:flex-start;gap:8px;font-size:13px}.challenge .review-check input{margin-top:3px;accent-color:var(--accent)}.battle-board{margin:12px 0}.battle-board div{display:flex;justify-content:space-between;padding:8px 5px;border-bottom:1px solid #333}.battle-board .current{color:var(--accent);font-weight:800}#battleInfo{font-weight:800;font-size:18px;color:var(--accent);margin:14px 0}.timing-results{border:1px solid #444;padding:12px;border-radius:12px;margin:12px 0;background:#171717}.timing-results strong{font-size:24px;color:var(--accent);display:block}.timing-results p{font-size:13px;margin:6px 0}.challenge [hidden]{display:none!important}.challenge-status{min-height:2.8em;font-size:15px;font-weight:700;color:var(--accent);margin:10px 0}.challenge button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style><style>
+[hidden]{display:none!important} body{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(26px,env(safe-area-inset-bottom))}button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:4px}.launch-screen{max-width:560px;margin:0 auto;min-height:calc(100svh - 190px);display:flex;flex-direction:column;justify-content:center;padding:20px 12px 32px;text-align:center;position:relative}.welcome-kicker{font-size:14px;font-weight:800;color:var(--accent);margin:0 0 14px;letter-spacing:1.5px;text-transform:uppercase}.launch-title{font-size:clamp(38px,11vw,62px);font-weight:1000;font-style:italic;letter-spacing:-2px;line-height:.98;margin:0 0 18px;text-transform:uppercase;text-shadow:0 3px #000;overflow-wrap:normal}.launch-title span{display:block;color:var(--accent);text-shadow:0 3px #000,0 0 26px color-mix(in srgb,var(--accent) 32%,transparent)}.launch-copy{font-size:16px;line-height:1.5;color:#c8c8c8;margin:4px auto 16px;max-width:320px}.launch-wave{display:flex;align-items:center;justify-content:center;gap:5px;height:86px;margin:4px 0 20px}.launch-wave span{width:6px;border-radius:3px;background:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent);height:var(--h);transform:skew(-9deg);opacity:var(--o,1)}.launch-primary{background:var(--accent);color:#111;font-size:19px;font-weight:950;text-transform:uppercase;padding:18px 20px;border:2px solid var(--accent);border-radius:14px;box-shadow:0 5px 0 #000,0 0 26px color-mix(in srgb,var(--accent) 20%,transparent)}.launch-secondary{background:transparent;font-weight:800;border-color:#686868;padding:15px}.launch-screen button{margin:6px 0}.mode-title{font-size:clamp(32px,9vw,44px);line-height:1.05;letter-spacing:-1px;text-transform:uppercase;font-style:italic;margin:0 0 22px}.mode-choice{display:flex;align-items:center;gap:16px;text-align:left;padding:18px 16px;border:1px solid #686868;border-radius:16px;background:linear-gradient(145deg,#252525,#141414);color:#fff;min-height:98px}.mode-choice:active,.mode-choice[aria-expanded="true"]{border-color:var(--accent);background:#28251a}.mode-choice .mode-symbol{width:59px;height:59px;flex:0 0 59px;border:1px solid var(--accent);border-radius:14px;background:#111;display:grid;place-items:center;color:var(--accent);font-size:28px;font-weight:1000}.mode-choice strong{font-size:23px;display:block;font-style:italic;line-height:1.15}.mode-choice small{font-size:13px;display:block;color:#c4c4c4;margin-top:5px}.mode-choice .mode-arrow{margin-left:auto;color:var(--accent);font-size:24px}.mode-settings{border:1px solid var(--accent);background:#121212;padding:16px;border-radius:14px;margin:6px 0 12px;text-align:left}.mode-settings label{margin:0 0 8px;font-size:14px;font-weight:800}.mode-settings select{width:100%;margin:0 0 9px}.mode-back{color:#bdbdbd;background:none;border:0;font-size:14px;font-weight:700}.game-navigation{max-width:560px;margin:0 auto 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}.game-navigation button{width:auto;background:#181818;border-color:#666;font-size:13px;padding:10px;margin:0;font-weight:700}.game-mode-label{text-transform:uppercase;color:var(--accent);font-size:14px;font-weight:900}
+.guide-dialog{max-width:min(92vw,440px);width:100%;max-height:90vh;overflow-y:auto;border:1px solid var(--accent);border-radius:20px;color:#eee;background:#171717;padding:22px;box-shadow:0 14px 60px #000b}.guide-dialog::backdrop{background:rgba(0,0,0,.8)}.guide-dialog h2{font-size:28px;font-style:italic;text-transform:uppercase;margin:0 0 14px}.guide-head{display:flex;align-items:center;gap:10px;justify-content:space-between}.guide-head button{font-size:18px;width:44px;padding:8px;background:#222}.guide-steps{margin:12px 0;padding-left:24px;line-height:1.5}.guide-steps li{padding:6px 0}.guide-dialog .guide-status{font-size:13px;color:var(--accent);min-height:18px}.guide-dialog .guide-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.guide-dialog .guide-actions button{font-weight:800}.guide-dialog .guide-actions button:disabled{opacity:.5}
+@media(max-width:360px){.launch-screen{padding:10px 6px 24px}.mode-choice{padding:12px 9px;gap:9px}.mode-choice .mode-symbol{width:45px;height:45px;flex-basis:45px}.mode-choice strong{font-size:20px}.launch-wave{gap:3px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style><style>
+.game-active .art-header{display:none}.game-active .game-navigation{margin-bottom:8px}
+.game-active #gamePanel{margin-bottom:10px;padding:12px}.game-active #gamePanel h2{font-size:17px}#battleInfo{margin:6px 0;font-size:15px}
+#battleScores{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:4px;margin:8px 0}#battleScores div{display:flex;flex-direction:column;text-align:center;gap:2px;padding:6px 3px;border:1px solid #424242;border-radius:8px;font-size:11px;white-space:nowrap}#battleScores div span:last-child{font-size:13px;font-weight:800}#endBattle{display:none}
+.auto-play-panel{margin-top:0}.auto-play-panel .steps{margin:9px 0}.auto-play-panel .steps .step{padding:7px 4px}.auto-play-panel #counts{margin:10px 0;gap:4px}.auto-play-panel #counts span{padding:6px 0;font-size:13px}
+.auto-play-panel .camera-frame{aspect-ratio:auto;height:clamp(190px,34svh,300px);max-height:none;margin:0 0 3px}.auto-play-panel .camera-frame video{object-fit:contain}.play-record{margin:8px 0 4px!important;font-size:20px!important;font-weight:950!important;padding:16px!important}.auto-play-panel #finishTake{font-size:13px;background:#232323;border-color:#686868;padding:10px}.auto-play-panel .challenge-status{margin:8px 0 12px;min-height:2em;font-size:14px}.game-settings{border:1px solid #484848;border-radius:12px;padding:12px;margin:12px 0}.game-settings summary{font-weight:850;cursor:pointer;color:var(--accent)}.game-settings label{margin:12px 0}.game-settings select{width:100%}.game-navigation .game-mode-label{font-size:11px;text-align:center}.game-active .panel.challenge h2{font-size:21px}
+</style><style>
+.auto-play-panel .camera-frame canvas{width:100%;height:100%;object-fit:contain;background:#111}.auto-play-panel .camera-frame canvas[hidden]{display:none}.camera-frame.compositing video.live{position:absolute;inset:0;opacity:.001;pointer-events:none;z-index:0}.camera-frame.compositing canvas{position:relative;z-index:1}.camera-frame.compositing .rec{z-index:2}
+.video-score{position:absolute;top:10px;left:10px;max-width:calc(100% - 20px);min-width:150px;width:max-content;z-index:3;padding:12px 15px 10px;pointer-events:none;color:#fff;isolation:isolate;text-align:left;filter:drop-shadow(0 3px 6px #000a);animation:score-pop .45s cubic-bezier(.17,.85,.22,1.25);font-family:"Avenir Next",system-ui,sans-serif}
+.video-score::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(125deg,#141722ed,#0b0e18c9);clip-path:polygon(5% 0,100% 0,97% 95%,0 100%);border-radius:6px}
+.video-score::after{content:"";position:absolute;bottom:2px;left:4%;width:85%;height:3px;z-index:-1;background:linear-gradient(90deg,transparent,#a8e9ff,transparent);transform:rotate(-3deg)}
+.video-score[data-level="high"]::before{background:radial-gradient(ellipse at 24% 24%,#713d0bd9,#111018e8 70%);clip-path:polygon(0 13%,13% 6%,23% 13%,35% 0,52% 7%,65% 0,80% 8%,100% 0,94% 88%,78% 96%,57% 91%,44% 100%,21% 92%,0 100%);inset:-6px}
+.video-score[data-level="high"]::after{background:linear-gradient(90deg,#ff9d22,#ffec93,transparent);height:5px;box-shadow:0 0 10px #ffce48}
+.video-score .score-cheer{display:block;font-family:"Avenir Next Condensed","Arial Narrow","Trebuchet MS",sans-serif;font-size:clamp(15px,4.5vw,23px);letter-spacing:-.55px;line-height:1.05;font-weight:900;font-style:italic;transform:rotate(-4deg);text-shadow:1px 2px #111,0 0 5px #000}
+.video-score[data-level="practice"] .score-cheer{font-family:Georgia,"Times New Roman",serif;font-size:clamp(15px,4.3vw,21px);font-style:italic;font-weight:700;transform:rotate(-2deg)}
+.video-score .score-number{display:block;font-family:"Avenir Next Condensed","Arial Narrow","Trebuchet MS",sans-serif;font-size:clamp(42px,11vw,64px);line-height:.98;font-weight:900;font-style:italic;letter-spacing:-2px;color:#ffe17a;transform:rotate(-5deg);text-shadow:0 2px #7e4816,0 4px #3b220e,2px 5px #111,0 0 15px #ffc94380;-webkit-text-stroke:.5px #fff2bd}
+.video-score[data-level="practice"] .score-number{color:#a8e9ff;-webkit-text-stroke:.5px #e7f8ff;text-shadow:0 2px #315b76,0 4px #20334b,2px 5px #111,0 0 15px #a8e9ff80}.video-score .score-label{font-size:10px;font-weight:650;letter-spacing:.3px;color:#f6f6f6;margin:7px 0 0}.video-score .score-small{font-size:12px;color:#eee;margin:4px 0 0}
+.timing-advice{background:#1b1b1d;border:1px solid #494949;border-radius:12px;padding:12px;margin:12px 0;font-size:13px;color:#ddd}.timing-advice p{margin:0 0 6px;line-height:1.45}.timing-advice p:last-child{margin-bottom:0;font-size:11px;color:#bcbcbc}
+@keyframes score-pop{from{transform:scale(.65) rotate(-10deg);opacity:0}65%{transform:scale(1.07) rotate(2deg);opacity:1}to{transform:scale(1) rotate(0);opacity:1}}@media(prefers-reduced-motion:reduce){.video-score{animation:none}}
+</style><style>#soloResult{max-width:560px;margin:16px auto 12px}#soloResult select,#videoGallery select{max-width:100%;width:100%;box-sizing:border-box}.gallery-actions{flex-wrap:wrap}.gallery-actions button{min-width:70px}.solo-level{color:var(--accent);font-weight:900;font-size:13px;white-space:nowrap}.solo-achievement{margin-top:16px;border:1px solid var(--accent);border-radius:12px;padding:12px;text-align:center}.solo-achievement canvas{width:100%;max-width:440px;height:auto;border-radius:10px}.solo-achievement h3{color:var(--accent)}#advanceLevel{background:var(--accent);color:#111}.camera-frame video.live.rear-camera{transform:none}.camera-hint{font-size:12px;color:#ccc;margin:4px 0 8px} @media(orientation:landscape){body.game-active main{max-width:980px}body.game-active .game-navigation,body.game-active .panel.challenge{max-width:940px}.game-active .auto-play-panel .camera-frame{aspect-ratio:16/9;height:auto;max-height:62svh;width:100%;min-height:150px}.game-active .camera-frame video,.game-active .camera-frame canvas{object-fit:contain}.game-active #counts{margin:8px 0}.game-active .challenge .steps{margin:6px 0}.game-active .play-actions button{padding:9px!important}.game-active .camera-frame .placeholder{padding:10px}}</style><style>
+/* Explicit bounds avoid Safari growing a grid track to the canvas's intrinsic 960px height. */
+.auto-play-panel .camera-frame{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-width:0}
+.auto-play-panel .camera-frame video{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain}
+.auto-play-panel .camera-frame.compositing video.live{opacity:.001;pointer-events:none}
+.auto-play-panel .camera-frame.compositing canvas{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;min-width:0;min-height:0;object-fit:fill;z-index:1}
+.auto-play-panel .camera-frame .rec,.auto-play-panel .camera-frame .overlay,.auto-play-panel .camera-frame .video-score{z-index:3}
+</style><style>.camera-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 6px}.camera-tools button{min-width:0;width:100%;padding:9px 5px;margin:0;font-size:12px;background:#19191c;border-color:#686868}.camera-tools button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,#151515);font-weight:900}.camera-tools #cameraPreviewToggle{grid-column:1/-1;padding:7px}.camera-tools button:disabled{opacity:.45}</style><style>#galleryPicker{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0}#galleryEndGame{background:var(--accent);color:#111;font-weight:900;margin-top:12px}.gallery-finish-note{font-size:12px;color:#bbb;line-height:1.5}</style><style>#gallerySaveAllSelected{background:var(--accent);color:#111;font-weight:900}.gallery-actions #gallerySaveSelected{flex-basis:100%;font-size:12px}</style><style>.camera-frame video.live.mirror-camera,.camera-frame video.live.rear-camera.mirror-camera{transform:scaleX(-1)}.camera-frame video.live:not(.mirror-camera){transform:none}</style><style>
+.freestyle-round-reveal {
+  margin: 1rem 0;
+  padding: .9rem;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, #50300f, #191018 55%, #0b0b10);
+}
+.freestyle-round-reveal h3 { margin: .15rem 0 .75rem; color: #ffdf87; }
+.freestyle-score-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: .65rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.freestyle-score-grid li {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: .65rem .3rem .9rem;
+  border: 1px solid #d28b42;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 70%, #702d1a, #1b152c 62%, #101017);
+  text-align: center;
+  animation: freestyle-score-pop 320ms cubic-bezier(.2,.8,.3,1) both;
+}
+.freestyle-score-grid li::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -40%;
+  background: repeating-conic-gradient(from 8deg, transparent 0 13deg, #ffd87638 14deg 16deg, transparent 18deg 28deg);
+  mask-image: radial-gradient(circle, transparent 10%, #000 33%, transparent 67%);
+}
+.freestyle-score-grid .score-number { font-size: clamp(2rem, 8vw, 3.6rem); margin-top: .3rem; }
+.freestyle-score-player { font-weight: 800; color: #fff6df; }
+@keyframes freestyle-score-pop {
+  from { opacity: 0; transform: scale(.86); }
+  75% { opacity: 1; transform: scale(1.025); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .freestyle-score-grid li { animation: none; }
+}
+</style>
+<link rel="stylesheet" href="./arcade.css?v=beta-paywall-2">
+<main>
+<header class="arcade-topbar">
+  <h1 class="arcade-wordmark">Beat IQ<sup>+</sup> <em>623</em></h1>
+  <details class="arcade-settings">
+    <summary aria-label="Settings">⚙</summary>
+    <div class="arcade-settings-panel"><label for="theme">Color Theme <select id="theme"><option selected>Red</option><option>Orange</option><option>Yellow</option><option>Green</option><option>Blue</option><option>Indigo</option><option>Violet</option><option>Pink</option><option>Silver</option><option>Gold</option><option>Rose Gold</option><option>Platinum</option><option>White</option></select></label></div>
+  </details>
+</header>
+<style>
+main:has(#landingScreen:not([hidden]))>.arcade-topbar,main:has(#studioScreen:not([hidden]))>.arcade-topbar{display:none}
+.beat-entry:not([hidden]){display:grid;gap:1.25rem;width:min(100%,38rem);margin:clamp(1rem,7vh,5rem) auto 0;padding-bottom:2rem}
+.beat-entry>.arcade-wordmark{margin:0;text-align:center;font-size:clamp(2.4rem,10vw,5rem);line-height:1.12}
+.beat-entry-actions{display:grid;gap:.7rem}
+.beat-entry-actions>button,.beat-color summary{margin:0;width:100%;border:1px solid #5e5058;border-radius:1rem;background:#20181d;color:#fff;padding:1rem;text-align:left;font-size:1.12rem;font-weight:800}
+.beat-entry-actions>.beat-player{background:var(--accent);border-color:var(--accent);color:#160e12}
+.beat-entry-actions>button:disabled{opacity:.64;cursor:default}
+.beat-color summary{box-sizing:border-box;cursor:pointer}
+.beat-color label{display:grid;gap:.45rem;padding:.75rem 0 0}
+.beat-color select{width:100%}
+ .membership-plans{display:grid;gap:.65rem;margin:1rem 0}.membership-plans>div{padding:.75rem;border:1px solid #5e5058;border-radius:.65rem}.membership-plans dt{font-weight:800}.membership-plans dd{margin:.25rem 0 0}
+#landingScreen:not([hidden]){
+  position:relative;isolation:isolate;box-sizing:border-box;display:grid;align-content:start;
+  justify-items:center;gap:clamp(.7rem,2vw,1.4rem);width:100%;min-height:clamp(380px,64vw,625px);
+  margin:.25rem auto 0;padding:clamp(2rem,7vw,5rem) .25rem 2rem;
+  border:1px solid #843647;border-radius:clamp(14px,3vw,28px);
+  background:#100b11;box-shadow:0 10px 48px #000a,0 0 28px #ff304329;
+  container-type:inline-size;
+}
+#landingScreen::before,#landingScreen::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+}
+#landingScreen::before{
+  background:linear-gradient(180deg,#110a11f5 0%,#110a11d9 13%,#110a1139 40%,transparent 73%,#100a11 100%),
+    url("./arcade-battle.webp") right 55% / 138% auto no-repeat;
+}
+#landingScreen::after{
+  background:radial-gradient(ellipse at 50% 13%,#ff214b35,transparent 49%),
+    linear-gradient(122deg,transparent 15%,#ff304328 15.3%,transparent 16%,transparent 85%,#ff304328 85.3%,transparent 86%);
+}
+.beat-landing-logo{position:relative;width:min(88%,30rem)}
+#landingTitle.arcade-wordmark{margin:0}
+.beat-admin-shortcut{
+  position:absolute;z-index:1;left:63%;top:73%;transform:translate(-50%,-50%);
+  width:44px;height:44px;border-radius:.4rem;
+}
+#watchBattle{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.8rem;width:100%;margin:.85rem auto 0;padding:.65rem;text-align:left;color:#fff;background:#1b141e;border:1px solid #843647;border-radius:1rem}
+#landingScreen[hidden]+#watchBattle{display:none}
+#watchBattle .watch-thumbnail{display:grid;place-items:center;width:clamp(4.4rem,21vw,8rem);aspect-ratio:1.65;background:linear-gradient(#11091155,#11091155),url("./arcade-battle.webp") center 42%/cover;border-radius:.65rem}
+#watchBattle .watch-play{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:#130c14d9;color:#fff}
+#watchBattle strong{display:block;font-size:clamp(1rem,4vw,1.25rem)}
+#watchBattle small{display:block;margin-top:.22rem;color:#e8d3dd;font-size:clamp(.74rem,3.2vw,.95rem)}
+#watchBattle:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+#watchBattleDialog{width:min(calc(100% - 2rem),27rem);max-height:calc(100% - 2rem);padding:.75rem;background:#130d15;color:#fff;border:1px solid #924758;border-radius:1rem}
+#watchBattleDialog::backdrop{background:#08050bef}
+#watchBattleDialog form{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin:0 0 .55rem}
+#watchBattleDialog h2{font-size:1.1rem;margin:0}
+#watchBattleDialog button{width:auto;margin:0;padding:.5rem .7rem}
+#watchBattleVideo{display:block;margin:auto;max-width:100%;height:auto;max-height:calc(100dvh - 7rem);background:#000;aspect-ratio:9/16}
+#landingMusicToggle{
+  position:absolute;z-index:2;right:.65rem;top:.55rem;width:auto;min-height:32px;margin:0;
+  padding:.3rem .65rem;border:1px solid #8a6672;border-radius:.55rem;
+  background:#1d141ef2;color:#fff;font-size:.75rem;font-weight:750;
+}
+#landingTitle img{display:block;width:100%;height:auto;mix-blend-mode:screen;filter:hue-rotate(var(--logo-hue,0deg)) saturate(var(--logo-saturation,1)) brightness(var(--logo-brightness,1)) drop-shadow(0 .22rem .65rem #140008)}
+#landingScreen .beat-entry-actions{display:flex;align-items:flex-start;justify-content:center;gap:clamp(.2rem,1cqw,.65rem);width:100%}
+#landingScreen .beat-entry-actions>button,#landingScreen .beat-color summary{
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+  min-height:44px;width:auto;margin:0;padding:.4em clamp(.22rem,1.25cqw,.8rem);
+  border:1px solid #8a6672;border-radius:.6rem;background:#1d141eec;color:#fff;
+  font-size:clamp(.57rem,3.05cqw,.95rem);font-weight:800;line-height:1.1;
+  text-align:center;white-space:nowrap;list-style:none;box-shadow:0 5px 14px #0009;
+}
+#landingScreen .beat-entry-actions>.beat-player{background:var(--accent);border-color:var(--accent);color:#160e12}
+#landingScreen .beat-color{position:relative}
+#landingScreen .beat-color summary{cursor:pointer}
+#landingScreen .beat-color summary::-webkit-details-marker{display:none}
+#landingScreen .beat-color label{position:absolute;z-index:2;top:calc(100% + .45rem);right:0;display:grid;gap:.4rem;width:10rem;padding:.65rem;border:1px solid #8a6672;border-radius:.65rem;background:#21161f;color:#fff;font-size:.82rem}
+#landingScreen .beat-color select{width:100%;margin:0}
+@media(max-width:550px){
+  #landingScreen::before{background:
+    linear-gradient(180deg,#110a11 0%,transparent 19%,transparent 77%,#100a11 100%),
+    url("./arcade-battle.webp") right 76% / 148% auto no-repeat;}
+}
+.beat-entry :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+</style>
+<section id="landingScreen" class="launch-screen beat-entry" aria-labelledby="landingTitle">
+  <button id="landingMusicToggle" type="button">Play music</button>
+  <audio id="landingMusic" src="./beat-iq-home-loop.mp3" loop preload="none"></audio>
+  <div class="beat-landing-logo">
+    <h2 id="landingTitle" class="arcade-wordmark" tabindex="-1"><img src="./beat-iq-plus-dancer-logo.webp" width="830" height="650" alt="Beat IQ+ 623" fetchpriority="high"></h2>
+    <a class="beat-admin-shortcut" href="https://dashboard.stripe.com/" aria-label="Administration: open Stripe Dashboard"></a>
+  </div>
+  <div class="beat-entry-actions">
+    <button id="openFreePlay" class="beat-player" type="button">Free Play</button>
+    <button id="openMembers" type="button">Members</button>
+    <button id="openStudio" type="button">Studio</button>
+    <details class="beat-color">
+      <summary>Color Scheme</summary>
+      <label for="landingTheme">Choose a color scheme <select id="landingTheme"><option selected>Red</option><option>Orange</option><option>Yellow</option><option>Green</option><option>Blue</option><option>Indigo</option><option>Violet</option><option>Pink</option><option>Silver</option><option>Gold</option><option>Rose Gold</option><option>Platinum</option><option>White</option></select></label>
+    </details>
+  </div>
+</section>
+<button id="watchBattle" type="button" aria-haspopup="dialog">
+  <span class="watch-thumbnail" aria-hidden="true"><span class="watch-play">▶</span></span>
+  <span><strong>Watch a Battle</strong><small>Your move. Their turn. Who wins?</small></span>
+</button>
+<section id="studioScreen" class="launch-screen beat-entry" aria-labelledby="studioTitle" hidden>
+  <button id="studioBack" class="mode-back" type="button">‹ Home</button>
+  <div class="mode-settings">
+    <h2 id="studioTitle" tabindex="-1">Beat IQ+ Studio</h2>
+    <p><strong>$29.99 per month, per location</strong></p>
+    <p>Up to 10 staff accounts per studio location, with classroom use.</p>
+    <p>Includes Test Your Sight and Freestyle to My Song.</p>
+    <p>Studio checkout is coming soon.</p>
+  </div>
+</section>
+<section id="membershipScreen" class="launch-screen beat-entry" aria-labelledby="membershipTitle" hidden>
+  <button id="membershipBack" class="mode-back" type="button">‹ Back to free games</button>
+  <div class="mode-settings">
+    <h2 id="membershipTitle" tabindex="-1">Beat IQ+ Membership</h2>
+    <p id="membershipRequirement"></p>
+    <p>Every paid plan includes Test Your Sight and Freestyle to My Song.</p>
+    <dl class="membership-plans">
+      <div><dt>Individual</dt><dd><strong>$4.99 / month</strong> · 1 account</dd></div>
+      <div><dt>Family</dt><dd><strong>$9.99 / month</strong> · Up to 5 accounts in one household</dd></div>
+      <div><dt>Studio</dt><dd><strong>$29.99 / month per location</strong> · Up to 10 staff accounts, with classroom use</dd></div>
+    </dl>
+    <p>Stripe checkout is coming soon.</p>
+  </div>
+</section>
+<section id="welcomeScreen" class="launch-screen arcade-home" hidden aria-labelledby="welcomeTitle">
+  <div class="arcade-hero">
+    <div class="arcade-hero-copy">
+      <h2 id="welcomeTitle" tabindex="-1">Battle<br> a friend</h2>
+      <p>Play Solo or Dance Battle free.</p>
+      <button id="homeBeatBattle" class="arcade-primary" type="button">Play Beat Battle <span aria-hidden="true">↗</span></button>
+    </div>
+  </div>
+  <div class="arcade-mode-grid beta-mode-grid">
+    <button id="homeSolo" type="button" class="arcade-mode"><span aria-hidden="true" class="arcade-mode-icon">◉</span><span><strong>Solo</strong><small>Catch the beat. Level up.</small></span><span aria-hidden="true">›</span></button>
+    <button id="homeFreestyle" aria-haspopup="dialog" type="button" class="arcade-mode"><span aria-hidden="true" class="arcade-mode-icon">♫</span><span><strong>Freestyle to My Song <span class="arcade-plus">Plus</span></strong><small>Dance to your own track.</small></span><span aria-hidden="true">›</span></button>
+    <button id="homeSightLocked" type="button" class="arcade-mode" aria-haspopup="dialog"><span aria-hidden="true" class="arcade-mode-icon">◉</span><span><strong>Test Your Sight <span class="arcade-plus">Plus</span></strong><small>Watch your friend’s moves and copy them.</small></span><span aria-hidden="true">›</span></button>
+  </div>
+  <nav class="arcade-home-nav" aria-label="Game help and other modes">
+    <button type="button" id="playerBack">‹ Home</button>
+    <button type="button" id="enterGame">All game modes</button>
+    <button type="button" class="guide-open">How to play</button>
+  </nav>
+</section>
+<section id="modeScreen" class="launch-screen" aria-labelledby="modeTitle" hidden>
+<h2 id="modeTitle" class="mode-title" tabindex="-1">Choose your game</h2>
+<button id="chooseSolo" type="button" class="mode-choice" aria-expanded="false" aria-controls="soloSetup"><span class="mode-symbol" aria-hidden="true">1</span><span><strong>Solo</strong><small>Choose your starting level · score 85% to advance.</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
+<div id="soloSetup" class="mode-settings" hidden><label for="soloStartLevel">Starting level</label><select id="soloStartLevel"><optgroup label="Beginner"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></optgroup><optgroup label="Intermediate"><option value="6">Level 6</option><option value="7">Level 7</option><option value="8">Level 8</option><option value="9">Level 9</option><option value="10">Level 10</option><option value="11">Level 11</option><option value="12">Level 12</option><option value="13">Level 13</option><option value="14">Level 14</option><option value="15">Level 15</option></optgroup><optgroup label="Advanced"><option value="16">Level 16</option><option value="17">Level 17</option><option value="18">Level 18</option><option value="19">Level 19</option><option value="20">Level 20</option><option value="21">Level 21</option><option value="22">Level 22</option><option value="23">Level 23</option><option value="24">Level 24</option><option value="25">Level 25</option><option value="26">Level 26</option><option value="27">Level 27</option><option value="28">Level 28</option><option value="29">Level 29</option><option value="30">Level 30</option></optgroup><optgroup label="Super Awesome"><option value="31">Level 31</option><option value="32">Level 32</option><option value="33">Level 33</option><option value="34">Level 34</option><option value="35">Level 35</option><option value="36">Level 36</option><option value="37">Level 37</option><option value="38">Level 38</option><option value="39">Level 39</option><option value="40">Level 40</option><option value="41">Level 41</option><option value="42">Level 42</option><option value="43">Level 43</option><option value="44">Level 44</option><option value="45">Level 45</option><option value="46">Level 46</option><option value="47">Level 47</option><option value="48">Level 48</option><option value="49">Level 49</option><option value="50">Level 50</option></optgroup></select><p class="sub">Your achievement will show where you started and how many levels you cleared. Score 85% to advance.</p><button id="startSolo" type="button" class="launch-primary">Start solo</button></div><button id="chooseMulti" type="button" class="mode-choice" aria-expanded="false" aria-controls="multiSetup"><span class="mode-symbol" aria-hidden="true">2–6</span><span><strong>Multiplayer</strong><small>Individual or team battle · 10 rounds.</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
+<div id="multiSetup" class="mode-settings" hidden><label for="playerCount">Choose your battle</label><select id="playerCount"><option value="1" hidden>Solo</option><option value="2" selected>2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5">5 players</option><option value="6">6 players</option><option value="team2">2 on 2 · Teams</option><option value="team3">3 on 3 · Teams</option><option value="group222">2 vs 2 vs 2 · Three groups</option></select><p id="teamHelp" class="sub" hidden>Each whole group dances together in one recording. Make sure everyone fits in the camera. One estimated group timing score per group per round.</p><label for="battleStartLevel">Starting level for everyone</label><select id="battleStartLevel"><optgroup label="Beginner"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></optgroup><optgroup label="Intermediate"><option value="6">Level 6</option><option value="7">Level 7</option><option value="8">Level 8</option><option value="9">Level 9</option><option value="10">Level 10</option><option value="11">Level 11</option><option value="12">Level 12</option><option value="13">Level 13</option><option value="14">Level 14</option><option value="15">Level 15</option></optgroup><optgroup label="Advanced"><option value="16">Level 16</option><option value="17">Level 17</option><option value="18">Level 18</option><option value="19">Level 19</option><option value="20">Level 20</option><option value="21">Level 21</option><option value="22">Level 22</option><option value="23">Level 23</option><option value="24">Level 24</option><option value="25">Level 25</option><option value="26">Level 26</option><option value="27">Level 27</option><option value="28">Level 28</option><option value="29">Level 29</option><option value="30">Level 30</option></optgroup><optgroup label="Super Awesome"><option value="31">Level 31</option><option value="32">Level 32</option><option value="33">Level 33</option><option value="34">Level 34</option><option value="35">Level 35</option><option value="36">Level 36</option><option value="37">Level 37</option><option value="38">Level 38</option><option value="39">Level 39</option><option value="40">Level 40</option><option value="41">Level 41</option><option value="42">Level 42</option><option value="43">Level 43</option><option value="44">Level 44</option><option value="45">Level 45</option><option value="46">Level 46</option><option value="47">Level 47</option><option value="48">Level 48</option><option value="49">Level 49</option><option value="50">Level 50</option></optgroup></select><p class="sub">One level harder each round, up to Level 50. The starting level is locked once the battle begins.</p><label for="battleStyle">Sound style for everyone</label><select id="battleStyle"><option value="funky">Funky</option><option value="hard">Hard-Hitting</option><option value="soft">Smooth & Soft</option><option value="flow">Hit &amp; Flow</option><option value="intricate">Intricate</option><option value="energy">High Energy</option><option value="surprise">Surprise Me</option></select><button id="startBattle" class="launch-primary">Start battle</button></div>
+<button id="chooseSight" aria-haspopup="dialog" type="button" class="mode-choice" aria-controls="sightScreen"><span class="mode-symbol" aria-hidden="true">◉</span><span><strong>Test Your Sight <span class="arcade-plus">Plus</span></strong><small>Battle your friends!</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
+<button id="chooseFreestyle" aria-haspopup="dialog" type="button" class="mode-choice" aria-expanded="false" aria-controls="freestyleSetup"><span class="mode-symbol" aria-hidden="true">♫</span><span><strong>Freestyle to My Song <span class="arcade-plus">Plus</span></strong><small>Listen first, then dance to the same random song excerpt.</small></span><span class="mode-arrow" aria-hidden="true">›</span></button>
+<form id="freestyleSetup" class="mode-settings" hidden>
+<label for="freestyleFile">Song from Files</label><input type="file" id="freestyleFile" accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav" required>
+<label for="freestyleBpm">Song tempo (BPM)</label><input type="number" id="freestyleBpm" min="40" max="250" step="0.1" inputmode="decimal" required placeholder="e.g. 100">
+<label for="freestylePlayers">Players</label><select id="freestylePlayers"><option value="1">Solo</option><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5">5 players</option><option value="6">6 players</option></select>
+<label for="freestyleRounds" id="freestyleRoundsLabel" hidden>Planned rounds <input type="number" id="freestyleRounds" min="1" max="10" value="10" required disabled></label>
+<label for="freestyleLength">Eight-counts per turn</label><select id="freestyleLength"><option value="16">2 eight-counts</option><option value="24">3 eight-counts</option><option value="32">4 eight-counts</option></select>
+<label for="freestyleSelection">Pick a random excerpt</label><select id="freestyleSelection"><option value="player">For each player</option><option value="round">One per round, shared by all players</option></select>
+<small>Use a song with a steady tempo that you have permission to include in your recordings.</small>
+<button id="startFreestyle" type="submit">Start freestyle</button><p id="freestyleSetupStatus" role="status"></p>
+</form>
+<button type="button" class="launch-secondary guide-open">How to play <span aria-hidden="true">🔊</span></button>
+<button id="backWelcome" class="mode-back">Back to welcome</button>
+</section>
+<style>
+#sightScreen { max-width: 1100px; margin-inline: auto; }
+.sight-rotate-callout {
+  margin: .85rem 0;
+  padding: clamp(.8rem, 4vw, 1.3rem);
+  border: 2px solid #ffdb72;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, #58320e, #1b1315 80%);
+  box-shadow: 0 0 22px #ffc54d40;
+  text-align: center;
+  scroll-margin-top: 1rem;
+  animation: sight-rotate-appear .35s ease-out both;
+}
+.sight-rotate-callout h3 { margin: .2rem 0; color: #ffe393; font-size: clamp(1.35rem, 6vw, 2.2rem); line-height: 1.14; }
+.sight-rotate-callout p { margin: .5rem 0 0; color: #fff7df; }
+.sight-rotate-symbol { display: block; font-size: 2.45rem; line-height: 1; color: #ffe393; }
+@keyframes sight-rotate-appear {
+  from { opacity: .45; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sight-rotate-callout { animation: none; }
+}
+.sight-players { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
+.sight-player { border: 1px solid #454550; border-radius: 14px; padding: .6rem; min-width: 0; }
+.sight-player.is-active { border-color: var(--accent); }
+.sight-player.is-active .sight-wait, .sight-player.is-comparing .sight-wait { display: none; }
+.sight-player h3 { margin: 0 0 .4rem; }
+#sightTurn video, #sightWinnerCamera, #sightWinnerCapture, #sightReaction, .sight-comparison video, #sightAttemptReplay { display: block; width: 100%; max-height: 42vh; object-fit: contain; background: #08080c; border-radius: 10px; }
+#sightCamera, #sightReference.is-unmirrored, #sightCopyPreview.is-unmirrored { transform: scaleX(-1); }
+#sightLiveScore { text-align: center; }
+#sightSaveCopy { display: block; margin: .5rem 0; color: var(--accent); }
+.sight-winner-card {
+  scroll-margin-top: max(1rem, env(safe-area-inset-top));
+  text-align: center;
+  margin: .65rem 0 1rem;
+  padding: clamp(.8rem,3vw,2rem);
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, #612a1b, #20142c 55%, #0a0a12);
+}
+#sightWinner {
+  margin: 0 0 .45rem;
+  font-size: clamp(2rem,7vw,4.5rem);
+  font-style: italic;
+  font-weight: 950;
+  color: #ffe17a;
+  text-shadow: 0 3px #482007, 0 0 20px #ffad4b99;
+}
+#sightProgress { width: 100%; }
+@media (orientation: portrait) {
+  .sight-players { display: none; }
+}
+</style>
+<section id="sightScreen" class="panel" hidden aria-labelledby="sightTitle">
+<button type="button" id="leaveSight">‹ Game modes</button>
+<h2 id="sightTitle" tabindex="-1">Improve your Sight! Battle your friends!</h2>
+<section id="sightRotate" class="sight-rotate-callout" tabindex="-1" aria-labelledby="sightRotateTitle" aria-describedby="sightRotateHelp" hidden>
+<span class="sight-rotate-symbol" aria-hidden="true">↻</span>
+<h3 id="sightRotateTitle">Turn your phone sideways to play</h3>
+<p id="sightRotateHelp">The two player screens open automatically. If your iPhone stays upright, turn off Portrait Orientation Lock in Control Center.</p>
+</section>
+<p id="sightRound"></p>
+<p id="sightStatus" role="status"></p>
+<div id="sightPlayers" class="sight-players">
+<article id="sightPlayer1" class="sight-player"><h3>Player 1</h3><p class="sight-wait">Waiting for turn</p></article>
+<article id="sightPlayer2" class="sight-player"><h3>Player 2</h3><p class="sight-wait">Waiting for turn</p></article>
+</div>
+<div id="sightOriginalCompare" class="sight-comparison" hidden><p>Original moves</p></div>
+<div id="sightCopyCompare" class="sight-comparison" hidden><p>Copy attempt</p><canvas id="sightAttemptReplay" width="320" height="180" aria-label="Replay of the copy attempt"></canvas></div>
+<div id="sightTurn" hidden>
+<div id="sightCapture" hidden>
+<progress id="sightProgress" max="8" value="0" aria-label="Eight-count progress"></progress>
+<canvas id="sightReaction" aria-label="Live reaction and score" hidden></canvas>
+<p id="sightLiveScore" class="score-number" role="status" hidden></p>
+<video id="sightCamera" muted playsinline style="width:100%;max-height:40vh;object-fit:contain"></video>
+<button type="button" id="startSightTake">Record one eight-count</button>
+</div>
+<div id="sightWatch" hidden>
+<video id="sightReference" muted playsinline controls style="width:100%;max-height:45vh;object-fit:contain"></video>
+
+</div>
+<section id="sightScore" hidden aria-labelledby="sightScoreTitle">
+<h3 id="sightScoreTitle" tabindex="-1"></h3>
+<ul class="freestyle-score-grid"><li><strong id="sightPoints" class="score-number"></strong></li></ul>
+<p class="sub">Estimated movement and timing match.</p>
+<video id="sightCopyPreview" playsinline controls hidden></video>
+<a id="sightSaveCopy" hidden>Save score and reaction video</a>
+<button type="button" id="nextSightTurn">Next turn</button>
+</section>
+</div>
+<section id="sightLevelUp" class="freestyle-round-reveal" hidden aria-labelledby="sightLevelTitle">
+<h3 id="sightLevelTitle" tabindex="-1">Next level!</h3>
+<p id="sightLevelMessage"></p>
+<button type="button" id="continueSightLevel">Start next level</button>
+</section>
+<section id="sightResult" hidden aria-labelledby="sightWinner">
+<div class="sight-winner-card">
+<h3 id="sightWinner" tabindex="-1"></h3>
+<video id="sightWinnerCamera" muted playsinline hidden></video>
+<canvas id="sightWinnerCapture" width="640" height="360" aria-label="Winner reveal and player reactions" hidden></canvas>
+<div class="arcade-win-actions">
+<a id="sightHighlight" hidden>Save Highlight</a>
+<button type="button" id="replaySightWinner" hidden>Replay announcement</button>
+</div>
+</div>
+<p id="sightTotals"></p>
+<section id="sightRecordings" aria-labelledby="sightRecordingsTitle" hidden>
+<h4 id="sightRecordingsTitle">Save battle recordings</h4>
+<button type="button" id="sightSaveAllVideos" disabled>Save All Videos</button><p id="sightAllVideosStatus" class="sub" role="status"></p><ul id="sightDownloads"></ul>
+<button type="button" id="sightPrepareDownloads" disabled>Prepare selected videos</button>
+<a id="sightDownloadBatch" hidden>Download selected videos</a>
+<p id="sightDownloadStatus" class="sub" role="status"></p>
+<button type="button" id="compileSightVideo">Make full battle video</button>
+<a id="saveSightCompilation" hidden>Save full battle video</a>
+<p class="sub" id="sightCompileStatus" role="status"></p>
+</section>
+<details><summary>Scores by round</summary><ol id="sightScores"></ol></details>
+</section>
+<div id="sightExitActions">
+<button type="button" id="finishSight">Finish game</button>
+<button type="button" id="closeSight" hidden>Close game</button>
+<button type="button" id="restartSight">Rematch</button>
+</div>
+</section>
+<section id="gameScreen" hidden aria-label="Game">
+<div class="game-navigation"><button id="changeMode">‹ Game modes</button><span id="gameModeLabel" class="game-mode-label">Solo</span><button type="button" class="guide-open">How to play</button></div><section class="panel" id="gamePanel" hidden><h2>Dance battle</h2><div id="battleInfo" hidden aria-live="polite"></div><div id="battleScores" hidden></div><button id="finishBattle" hidden disabled>Finish early &amp; reveal winner</button><button id="replayChampion" hidden>Replay winner reveal</button><button id="endBattle" hidden>End game</button></section><section id="freestyleResults" class="panel" aria-labelledby="freestyleResultsTitle" hidden>
+<h2 id="freestyleResultsTitle" tabindex="-1">Freestyle scores</h2>
+<p id="freestyleStanding" role="status"></p>
+<p class="sub">Scores estimate how closely your movement hits the song’s beat.</p>
+<section id="freestyleLatestRound" class="freestyle-round-reveal" aria-labelledby="freestyleLatestRoundTitle" hidden>
+<h3 id="freestyleLatestRoundTitle" tabindex="-1"></h3><ul id="freestyleLatestScores" class="freestyle-score-grid"></ul>
+</section>
+<details id="freestyleRoundScores" hidden><summary>Earlier rounds</summary><ol id="freestyleScoreRows"></ol></details>
+<button type="button" id="replayFreestyleWinner" hidden>Replay winner announcement</button>
+</section><section class="panel challenge auto-play-panel" id="recordChallenge" aria-labelledby="challengeTitle">
+<div class="challenge-head"><h2 id="challengeTitle">Play the beat</h2><span class="solo-level" id="soloLevel">Level 1 / 50</span></div>
+<p class="sub">Listen once, then match the exact same sounds on the repeat. <span id="soloPassHint">Score 85% to unlock the next solo level.</span></p>
+<p id="freestyleTrack" class="sub" hidden></p>
+<div class="steps" aria-label="Challenge stages"><div id="stepReady" class="step active">1 · Ready</div><div id="stepListen" class="step">2 · Listen</div><div id="stepMove" class="step">3 · Match</div></div>
+<div id="counts" aria-label="Eight-count"></div>
+<div class="camera-tools" role="group" aria-label="Choose camera"><select id="cameraFacing" hidden aria-label="Camera selection"><option value="user">Front camera</option><option value="environment">Rear camera</option></select><button type="button" id="cameraSelf" aria-pressed="true">Selfie (front)</button><button type="button" id="cameraOther" aria-pressed="false">Film others (rear)</button><button type="button" id="cameraPreviewToggle">Preview camera</button></div><div class="camera-frame"><div class="placeholder" id="camPlaceholder"><strong>Show your musicality.</strong>Turn your phone sideways for a wide recording. Step back to fit your whole body or group. Press Play & Record when ready.</div><video id="cameraPreview" class="live" autoplay muted playsinline hidden></video><video id="takePreview" controls playsinline hidden></video><canvas id="outroPreview" aria-label="Live branded video and final score reveal" hidden></canvas><span class="overlay live-brand" id="liveBrandOverlay"><img id="videoBrandLogo" src="../beat-iq-preview/icon.png" alt="" width="34" height="34" loading="eager"><span>BEAT IQ 623</span></span><span id="recBadge" class="rec" hidden>● REC</span><div id="timingResults" class="video-score" role="status" aria-live="polite" hidden></div></div>
+<p class="camera-hint">Use Selfie to film yourself or Film others when an opponent holds the phone. Preview before playing to frame the dancers. Rotate sideways for a wider view.</p><div class="play-actions"><button id="play" class="record play-record" type="button">▶ Play &amp; Record</button><button id="acceptBattle" type="button" hidden disabled>Next player</button><button id="nextFreestyleTurn" type="button" hidden>Next turn</button><button id="advanceLevel" hidden disabled>Next challenge</button></div><div class="freestyle-finish-action" id="freestyleFinishAction" hidden><button type="button" id="finishFreestyleEarly">Finish early &amp; reveal winner</button></div><button id="saveTake" hidden>Save video after the game</button>
+<button id="finishTake" hidden>Stop early</button><p id="challengeStatus" role="status" class="challenge-status" aria-live="polite">Press Play &amp; Record to start your camera. It will record both eight-counts and stop automatically.</p>
+<div id="takeActions" hidden><div id="timingAdvice" class="timing-advice" hidden></div><p class="privacy" id="takePrivacy"><strong>Want to keep this video?</strong> Your completed recordings will be available to save after the game. No cloud video storage.</p><button id="nextRound">New round · same level</button><div class="actions"><button id="redoTake">Try again</button><button id="discardTake">Delete take</button></div><button id="copyCaption">Copy challenge caption</button><label for="shareEligibility">Sharing permission <select id="shareEligibility"><option value="">Choose before sharing</option><option value="self">I am eligible to share on my own account</option><option value="guardian">A parent or guardian approved and will share on their eligible account</option></select></label><button id="shareTake" disabled>Share video</button></div>
+
+<button id="finishSolo" hidden>Finish solo &amp; see achievement</button><details id="gameSettings" class="game-settings"><summary>Game settings</summary>
+<label for="countdownMode">Countdown sound <select id="countdownMode"><option value="voice">Coach announcement + four beats</option><option value="beats">Four beats only</option></select></label>
+<label class="review-check"><input type="checkbox" id="mirrorCamera" checked> Mirror camera (reflection view)</label><div id="battleLevelSettingWrap" hidden><label for="battleLevelSetting">Battle starting level</label><select id="battleLevelSetting"><optgroup label="Beginner"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></optgroup><optgroup label="Intermediate"><option value="6">Level 6</option><option value="7">Level 7</option><option value="8">Level 8</option><option value="9">Level 9</option><option value="10">Level 10</option><option value="11">Level 11</option><option value="12">Level 12</option><option value="13">Level 13</option><option value="14">Level 14</option><option value="15">Level 15</option></optgroup><optgroup label="Advanced"><option value="16">Level 16</option><option value="17">Level 17</option><option value="18">Level 18</option><option value="19">Level 19</option><option value="20">Level 20</option><option value="21">Level 21</option><option value="22">Level 22</option><option value="23">Level 23</option><option value="24">Level 24</option><option value="25">Level 25</option><option value="26">Level 26</option><option value="27">Level 27</option><option value="28">Level 28</option><option value="29">Level 29</option><option value="30">Level 30</option></optgroup><optgroup label="Super Awesome"><option value="31">Level 31</option><option value="32">Level 32</option><option value="33">Level 33</option><option value="34">Level 34</option><option value="35">Level 35</option><option value="36">Level 36</option><option value="37">Level 37</option><option value="38">Level 38</option><option value="39">Level 39</option><option value="40">Level 40</option><option value="41">Level 41</option><option value="42">Level 42</option><option value="43">Level 43</option><option value="44">Level 44</option><option value="45">Level 45</option><option value="46">Level 46</option><option value="47">Level 47</option><option value="48">Level 48</option><option value="49">Level 49</option><option value="50">Level 50</option></optgroup></select><p id="battleLevelSettingHint" class="sub"></p></div>
+<label hidden>Difficulty / level <select id="level"><optgroup label="Beginner"><option value="1">Beginner · Level 1 · 4 accents</option><option value="2">Beginner · Level 2 · 6 accents</option></optgroup><optgroup label="Intermediate"><option value="3">Intermediate · Level 3 · 8 accents</option><option value="4">Intermediate · Level 4 · Offbeats</option></optgroup><optgroup label="Advanced"><option value="5">Advanced · Level 5 · Syncopation</option><option value="6">Advanced · Level 6 · Subdivisions</option></optgroup><optgroup label="Super Awesome"><option value="7">Super Awesome · Level 7 · Layered sounds</option><option value="8">Super Awesome · Level 8 · Dense rhythms</option><option value="9">Super Awesome · Level 9 · Rapid syncopation</option><option value="10">Super Awesome · Level 10 · Ultimate challenge</option></optgroup><option value="11">Level 11</option><option value="12">Level 12</option><option value="13">Level 13</option><option value="14">Level 14</option><option value="15">Level 15</option><option value="16">Level 16</option><option value="17">Level 17</option><option value="18">Level 18</option><option value="19">Level 19</option><option value="20">Level 20</option><option value="21">Level 21</option><option value="22">Level 22</option><option value="23">Level 23</option><option value="24">Level 24</option><option value="25">Level 25</option><option value="26">Level 26</option><option value="27">Level 27</option><option value="28">Level 28</option><option value="29">Level 29</option><option value="30">Level 30</option><option value="31">Level 31</option><option value="32">Level 32</option><option value="33">Level 33</option><option value="34">Level 34</option><option value="35">Level 35</option><option value="36">Level 36</option><option value="37">Level 37</option><option value="38">Level 38</option><option value="39">Level 39</option><option value="40">Level 40</option><option value="41">Level 41</option><option value="42">Level 42</option><option value="43">Level 43</option><option value="44">Level 44</option><option value="45">Level 45</option><option value="46">Level 46</option><option value="47">Level 47</option><option value="48">Level 48</option><option value="49">Level 49</option><option value="50">Level 50</option></select></label><p class="sub" id="levelGoal"></p><label>Sound style <select id="palette"><option value="funky">Funky</option><option value="hard">Hard-Hitting</option><option value="soft">Smooth & Soft</option><option value="flow">Hit &amp; Flow</option><option value="intricate">Intricate</option><option value="energy">High Energy</option><option value="surprise">Surprise Me</option></select></label><p class="sub" id="styleGoal"></p><label hidden>Tempo: <output id="bpm">90</output> BPM<input id="tempo" type="range" min="60" max="140" value="90"></label><label>Game volume <output id="beatVolValue" for="beatVolume">160%</output><input id="beatVolume" type="range" min="20" max="200" step="5" value="160"></label>
+<label>Speaker delay <output id="beatDelayValue" for="beatDelay">0 ms</output><input id="beatDelay" type="range" min="0" max="400" step="25" value="0"></label>
+<p class="sub">Leave Speaker delay at 0 for the phone speaker. If Bluetooth audio arrives late, increase it to line up the visual cues and timing score.</p>
+<label><input type="checkbox" id="lead" checked> Spoken 5–6–7–8 count-in before listening</label><label class="review-check" hidden><input type="checkbox" id="motionOpt" checked> Motion-timing score (experimental)</label>
+<button id="next" type="button" hidden>New eight-count</button><p id="status" role="status"></p><small>Original synthesized sounds. Each player's turn uses their own eight-count twice.</small>
+</details><p class="privacy">Recordings are temporary and stay on this device unless you choose to share them. Solo and multiplayer clips remain in a temporary game gallery until you finish, choose which ones to save, or leave or reload. No microphone, no public feed, no automatic posting. Follow the destination platform’s age rules. Younger players should have a parent or guardian share for them.</p>
+</section><section id="soloResult" class="panel solo-achievement" hidden><h3 id="soloCongratulations"></h3><p id="soloRunSummary" class="sub"></p><canvas id="achievementCard" width="1080" height="1350" aria-label="Shareable solo level achievement"></canvas><button id="saveAchievement">Save achievement image</button><button type="button" id="viewAchievementVideos">Go to my videos</button><p class="sub">Share your achievement and tag your teacher! Scroll below to save your dance videos before leaving.</p><label>Sharing permission <select id="achievementEligibility"><option value="">Choose before sharing</option><option value="self">I am eligible to share on my own account</option><option value="guardian">A parent or guardian will share on their eligible account</option></select></label><button id="shareAchievement" disabled>Share achievement</button></section><section id="videoGallery" class="panel gallery" hidden aria-labelledby="galleryTitle"><h2 id="galleryTitle">Game videos</h2><p id="galleryIntro" class="sub">Completed turns appear here. Choose which clips to save to your device.</p><p class="gallery-warning" role="note"><strong>Save before you leave!</strong> Unsaved recordings disappear when you exit, leave, or reload this game. BEAT IQ 623 does not keep a copy.</p><p id="galleryCount" role="status" class="sub"></p><button id="gallerySaveAllVideos" type="button" disabled>Save All Videos</button><p id="galleryAllVideosStatus" class="sub" role="status"></p><label for="galleryPicker">Choose a recording <select id="galleryPicker" disabled><option>No recordings available</option></select></label><video id="galleryPreview" controls playsinline preload="none" hidden></video><p id="galleryPreviewLabel" class="sub" hidden></p><div class="gallery-actions"><button id="gallerySelectAll" type="button">Select all</button><button id="gallerySaveAllSelected" type="button" disabled>Save all selected (0)</button><button id="gallerySaveSelected" type="button" disabled>Save next selected</button></div><p class="sub">Save All Videos includes every available recording from every round. Both bulk options download a single ZIP with separate video files. On iPhone, open Files &gt; Downloads and tap the ZIP to extract them.</p><label for="galleryShareEligibility">Sharing permission <select id="galleryShareEligibility"><option value="">Choose before sharing</option><option value="self">I am eligible to share on my own account</option><option value="guardian">A parent or guardian will share on their eligible account</option></select></label><p id="galleryStatus" class="sub" role="status" aria-live="polite"></p><div id="galleryList"></div><p class="privacy">Clips remain in this tab only. Save the ones you want before leaving or reloading. On iPhone, check Files &gt; Downloads; you can move videos to Photos from there.</p><button id="galleryEndGame" type="button">Finish &amp; End Game</button><p class="gallery-finish-note">Save any recordings you want to keep before ending the game.</p></section></section>
+<style>
+#battleReveal{box-sizing:border-box;position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;border:0;padding:0;color:#fff;background:#100a10}
+#battleReveal[open]{display:grid;place-items:center}
+.battle-reveal-stage{box-sizing:border-box;display:grid;align-content:center;justify-items:center;gap:1rem;width:100%;min-height:100%;padding:max(1.5rem,env(safe-area-inset-top)) 1rem max(1.5rem,env(safe-area-inset-bottom));text-align:center;background:radial-gradient(ellipse at 50% 42%,#4b1925,#100a10 67%);overflow:hidden}
+.battle-reveal-stage>*{margin:0}
+#battleRevealVideo{display:block;width:100%;height:100%;object-fit:contain;background:#100a10}
+#battleReveal:not(.playing-winner-video) #battleRevealVideo,#battleReveal.playing-winner-video .battle-reveal-result,#battleReveal.playing-winner-video #battleRevealTitle{display:none}
+#battleReveal.playing-winner-video .battle-reveal-stage{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:.25rem;padding-top:env(safe-area-inset-top)}
+#battleRevealTitle{font-size:clamp(1rem,4vmin,1.8rem);letter-spacing:.16em;text-transform:uppercase}
+.battle-reveal-result{display:grid;justify-items:center;gap:.55rem;width:min(100%,48rem);animation:battle-reveal-enter .45s cubic-bezier(.14,.87,.26,1.2) var(--reveal-delay,1.1s) both}
+.battle-reveal-result>*{margin:0}
+#battleRevealHeading{color:#ff6577;font-size:clamp(2.4rem,11vmin,6rem);font-weight:950;line-height:.92;text-transform:uppercase;text-shadow:0 0 .45em #ff405670}
+#battleRevealNames{font-size:clamp(1.1rem,5vmin,2rem);font-weight:800;text-wrap:balance}
+#battleRevealScore{font-size:clamp(1rem,4vmin,1.4rem);font-variant-numeric:tabular-nums}
+#battleRevealContinue{width:auto;margin-top:.6rem;padding:.65em 1.2em}
+@keyframes battle-reveal-enter{from{opacity:0;transform:scale(.72) translateY(1rem)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.battle-reveal-result{animation:none}}
+</style><dialog id="battleReveal" aria-labelledby="battleRevealTitle"><div class="battle-reveal-stage"><h2 id="battleRevealTitle">Dance Battle Results</h2><video id="battleRevealVideo" playsinline preload="none" aria-label="Winner announcement"></video><div class="battle-reveal-result" aria-live="polite"><p id="battleRevealHeading"></p><p id="battleRevealNames"></p><p id="battleRevealScore"></p></div><form method="dialog"><button id="battleRevealContinue" autofocus>Continue to results</button></form></div></dialog><dialog id="watchBattleDialog" aria-labelledby="watchBattleTitle">
+  <form method="dialog">
+    <h2 id="watchBattleTitle">Watch a Battle</h2>
+    <button type="submit" autofocus>Close</button>
+  </form>
+  <video id="watchBattleVideo" controls playsinline preload="none" width="360" height="640" src="./watch-a-battle.mp4" poster="./arcade-battle.webp"></video>
+</dialog>
+<dialog id="playGuide" class="guide-dialog" aria-labelledby="guideTitle"><div class="guide-head"><h2 id="guideTitle">How to play</h2><button id="closeGuide" type="button" aria-label="Close instructions">×</button></div><ol class="guide-steps"><li><strong>Get ready.</strong> Press Play &amp; Record and allow camera access if asked.</li><li><strong>Listen.</strong> The camera is recording as you hear one eight-count.</li><li><strong>Move!</strong> After a spoken 5–6–7–8 count-in, the same beat automatically repeats. Match it with your own moves. The camera stops when the repeat ends.</li><li><strong>Check your score.</strong> Review your estimated timing on the video, In solo mode, score 85% or higher to unlock the next level, up to Level 50. Lower scores stay on the same level.</li></ol><p class="sub">Multiplayer: each player or team gets a different eight-count at the same difficulty. In team modes, dance together for one estimated group timing score. The highest total after ten rounds wins.</p><div class="guide-actions"><button id="replayGuide" class="launch-secondary">▶ Play voice</button><button id="stopGuide" class="launch-secondary" disabled>■ Stop voice</button></div><p id="guideStatus" class="guide-status" role="status"></p><button id="doneGuide" class="launch-primary">Got it!</button></dialog></main><script>const $=id=>document.getElementById(id);let ctx,beatOutput,pattern=[],nodes=[],timers=[],serial=0,noise,token=0;for(let i=1;i<=8;i++){let e=document.createElement('span');e.textContent=i;$('counts').append(e)}function highlight(i){[...$('counts').children].forEach((e,j)=>e.classList.toggle('on',j===i))}const styleProfiles={
+funky:{name:'Funky',description:'Groovy bass, playful percussion and bouncy keys.',voices:['bass','bass','clap','conga','cowbell','keys','rim','voxHey'],notes:[130.81,155.56,174.61,196,233.08]},
+hard:{name:'Hard-Hitting',description:'Heavy low end, punchy drums and sharp hits.',voices:['deepKick','deepKick','hardSnare','hardSnare','subStab','brass','snap'],notes:[98,110,130.81,146.83]},
+flow:{name:'Hit & Flow',description:'Hit the crisp accents, then stretch through long gliding tones. Move sharply and flow like water.',voices:['deepKick','hardSnare','snap','pluck','clap','rim'],notes:[164.81,196,220,261.63,329.63]},
+soft:{name:'Smooth & Soft',description:'Gentle piano-like tones, soft bells and light brushes.',voices:['softPiano','softPiano','softBell','softBell','softBrush','pluck'],notes:[130.81,164.81,196,220,261.63,329.63]},
+intricate:{name:'Intricate',description:'Contrasting textures, melodic details and unexpected accents.',voices:['rim','cowbell','conga','pluck','softBell','snap','voxAh','keys','laser'],notes:[130.81,138.59,155.56,174.61,207.65,233.08,277.18]},
+energy:{name:'High Energy',description:'Bright stabs, crisp percussion and energetic synth hits.',voices:['brightStab','brightStab','laser','snap','hat','clap','kick','voxHey'],notes:[196,220,261.63,293.66,329.63]}
+};
+const levelGoals=['4 accents on separate counts','6 accents on separate counts','8 accents, one on every count','8 counts with 10 accents and half-beat offbeats','8 counts with 12 accents, syncopation and rests','8 counts with 14 accents and subdivisions','8 counts with 16 accents and layered instruments','8 counts with 18 accents and dense rhythms','8 counts with rapid syncopation and 20 accents','8 counts with 22 accents and more layered sounds'];
+const soloTier=l=>l<=5?'Beginner':l<=15?'Intermediate':l<=30?'Advanced':'Super Awesome';
+const levelName=l=>['Beginner','Intermediate','Advanced','Super Awesome'][Math.min(3,Math.floor((l-1)/2))];
+// In multiplayer every turn gets a unique timing pattern with the same accent counts.
+function rhythmPositions(level,fair,shuffle,rotation=null){
+ const rotate=arr=>rotation===null?shuffle(arr):arr.slice(rotation%arr.length).concat(arr.slice(0,rotation%arr.length));
+ const counts=Array.from({length:8},(_,i)=>i);
+ if(level===3&&fair){
+   // Eight accents: one in each count, exactly two on half-beats for every player.
+   const shifted=new Set(rotate(counts.slice()).slice(0,2));
+   return counts.map(t=>t+(shifted.has(t)?.5:0));
+ }
+ if(level<=3)return rotate(counts).slice(0,2+level*2).sort((a,b)=>a-b);
+ const steps=level<=5?2:4;
+ const off=Array.from({length:8*steps},(_,i)=>i/steps).filter(x=>x%1!==0&&x<=7.5);
+ const wholeCount=level===5?5:6,offCount=2+level*2-wholeCount;
+ return [...rotate(counts).slice(0,wholeCount),...rotate(off).slice(0,offCount)].sort((a,b)=>a-b);
+}
+function generate(usedTimings=null){
+ const old=JSON.stringify(pattern),level=Number($('level').value),style=$('palette').value;
+ const choose=arr=>arr[Math.floor(Math.random()*arr.length)];
+ const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
+ const selectProfile=()=>style==='surprise'?choose(Object.values(styleProfiles).filter(p=>p.name!=='Hit & Flow')):(styleProfiles[style]||styleProfiles.funky);
+ let positions=[],key='',attempt=0;
+ do{
+   positions=rhythmPositions(Math.min(10,level),!!usedTimings,shuffle,attempt<32?null:attempt-32);
+   key=positions.join(',');
+   attempt++;
+ }while(usedTimings?.has(key));
+ if(usedTimings)usedTimings.add(key);
+ let soundAttempts=0;
+ do{
+  pattern=[];
+  const flowing=style==='flow'||level>=31;
+  const flowIndices=flowing?new Set(shuffle(positions.map((t,i)=>t<=6.5?i:-1).filter(i=>i>=0)).slice(0,Math.max(1,Math.floor(positions.length/4)))):new Set();
+  positions.forEach((t,i)=>{
+    const profile=selectProfile(),voice=choose(profile.voices),pitch=choose(profile.notes);
+    pattern.push(flowIndices.has(i)?[t,choose(['flowSwell','flowSweep']),pitch,1.5]:[t,voice,pitch]);
+    if(level>=7&&i%(level>=10?2:3)===0){const layer=selectProfile();pattern.push([t,choose(layer.voices.filter(v=>v!==voice)),choose(layer.notes)]);}
+  });
+ }while(!usedTimings&&JSON.stringify(pattern)===old&&++soundAttempts<8);
+ serial++;$('levelGoal').textContent=level===3&&usedTimings?'8 accents, one in each count including two half-beats':(levelGoals[Math.min(level,10)-1]+(level>10?' · '+$('tempo').value+' BPM'+(level>=31?' · hit and flow':''):''));$('styleGoal').textContent=style==='surprise'?'A changing mix of sound styles. Replay keeps the same mix.':(styleProfiles[style]||styleProfiles.funky).description;
+ $('status').textContent=soloTier(level)+' · Level '+level+' · Pattern '+serial+' ready';
+}
+// Original sustained sounds with gliding pitch and a soft attack/release.
+function flowTone(t,type,pitch,duration){
+ const d=Math.max(.18,duration),g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(type==='flowSweep'?500:900,t);f.frequency.exponentialRampToValueAtTime(type==='flowSweep'?2900:1800,t+d*.6);f.frequency.exponentialRampToValueAtTime(650,t+d);
+ g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.24,t+d*.13);g.gain.linearRampToValueAtTime(.17,t+d*.68);g.gain.exponentialRampToValueAtTime(.001,t+d);
+ f.connect(g);g.connect(beatOutput);
+ for(const [ratio,amp] of [[1,.75],[2,.25]]){
+  const osc=ctx.createOscillator(),mix=ctx.createGain();osc.type=ratio===1?'triangle':'sine';osc.frequency.setValueAtTime(pitch*ratio*(type==='flowSweep'?.65:1),t);osc.frequency.exponentialRampToValueAtTime(pitch*ratio*(type==='flowSweep'?1.6:1.12),t+d*.70);osc.frequency.exponentialRampToValueAtTime(pitch*ratio,t+d);
+  mix.gain.value=amp;osc.connect(mix);mix.connect(f);osc.start(t);osc.stop(t+d);nodes.push(osc);
+ }
+}
+function styleNote(t,type,pitch){
+ const specs={
+ deepKick:{osc:'sine',freq:110,end:33,dur:.19,gain:.55,attack:.004},
+ subStab:{osc:'triangle',ratio:.5,dur:.19,gain:.31,attack:.008},
+ hardSnare:{noise:true,filter:1800,dur:.12,gain:.38,attack:.001},
+ snap:{noise:true,filter:4200,dur:.06,gain:.23,attack:.001},
+ softBrush:{noise:true,filter:1300,dur:.15,gain:.09,attack:.012},
+ softPiano:{osc:'triangle',ratio:2,harmonic:4,dur:.18,gain:.16,attack:.009},
+ softBell:{osc:'sine',ratio:4,harmonic:6,dur:.19,gain:.13,attack:.006},
+ pluck:{osc:'triangle',ratio:2,dur:.11,gain:.14,attack:.003},
+ brightStab:{osc:'sawtooth',ratio:2,harmonic:3,dur:.13,gain:.14,attack:.004},
+ laser:{osc:'sine',freq:1000,end:240,dur:.13,gain:.20,attack:.004}
+ };
+ const s=specs[type];if(!s)return false;
+ const g=ctx.createGain();g.connect(beatOutput);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(s.gain,t+s.attack);g.gain.exponentialRampToValueAtTime(.001,t+s.dur);
+ if(s.noise){let source=ctx.createBufferSource(),f=ctx.createBiquadFilter();source.buffer=noise;f.type='bandpass';f.frequency.value=s.filter;source.connect(f);f.connect(g);source.start(t);source.stop(t+s.dur);nodes.push(source);return true;}
+ for(const ratio of [s.ratio||1,...(s.harmonic?[s.harmonic]:[])]){
+   const source=ctx.createOscillator(),mix=ctx.createGain();source.type=s.osc;
+   source.frequency.setValueAtTime(s.freq||pitch*ratio,t);if(s.end)source.frequency.exponentialRampToValueAtTime(s.end,t+s.dur);
+   mix.gain.value=ratio===s.harmonic?.23:1;source.connect(mix);mix.connect(g);source.start(t);source.stop(t+s.dur);nodes.push(source);
+ }return true;
+}
+function stop(){token++;timers.forEach(clearTimeout);timers=[];nodes.forEach(n=>{try{n.stop()}catch{}});nodes=[];highlight(-1);$('status').textContent='Stopped'}function vocal(t,type){const specs={voxAh:[145,800,1250,2600,.18],voxOh:[125,450,850,2400,.19],voxHey:[190,650,2100,2900,.16],voxUh:[100,500,1050,2400,.12],voxYeah:[175,700,1750,2700,.19],beatbox:[85,350,1100,3200,.09]};const [p,a,b,c,d]=specs[type];let s=ctx.createOscillator();s.type='sawtooth';s.frequency.setValueAtTime(p*1.15,t);s.frequency.exponentialRampToValueAtTime(p*.82,t+d);let g=ctx.createGain();g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.24,t+.016);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(beatOutput);for(const [i,freq] of [a,b,c].entries()){let f=ctx.createBiquadFilter();f.type='bandpass';f.Q.value=5+i*2;f.frequency.setValueAtTime(freq,t);if(type==='voxHey'||type==='voxYeah')f.frequency.exponentialRampToValueAtTime(freq*(i===0?.65:1.25),t+d);s.connect(f);let mix=ctx.createGain();mix.gain.value=[1,.65,.35][i];f.connect(mix);mix.connect(g)}s.start(t);s.stop(t+d);nodes.push(s);if(type==='beatbox'||type==='voxHey'){let n=ctx.createBufferSource();n.buffer=noise;let ng=ctx.createGain();ng.gain.setValueAtTime(.12,t);ng.gain.exponentialRampToValueAtTime(.001,t+.045);n.connect(ng);ng.connect(beatOutput);n.start(t);n.stop(t+.045);nodes.push(n)}}function extra(t,type,pitch){if(type.startsWith('vox')||type==='beatbox'){vocal(t,type);return}let dur={clap:.12,rim:.07,cowbell:.16,conga:.16,shaker:.09,bass:.19,keys:.18,brass:.16}[type];let g=ctx.createGain();g.connect(beatOutput);g.gain.setValueAtTime(type==='bass'?.25:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);if(type==='clap'||type==='shaker'){let s=ctx.createBufferSource();s.buffer=noise;let f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=type==='clap'?1600:7500;s.connect(f);f.connect(g);s.start(t);s.stop(t+dur);nodes.push(s);return}let tones=type==='cowbell'?[540,845]:type==='rim'?[780,1520]:type==='keys'?[pitch*2,pitch*4]:type==='brass'?[pitch*2,pitch*3]:[type==='bass'?pitch/2:220];for(let freq of tones){let s=ctx.createOscillator();s.type=type==='brass'?'sawtooth':type==='cowbell'?'square':type==='bass'?'triangle':'sine';s.frequency.setValueAtTime(freq,t);if(type==='conga')s.frequency.exponentialRampToValueAtTime(105,t+dur);let mix=ctx.createGain();mix.gain.value=1/tones.length;s.connect(mix);mix.connect(g);s.start(t);s.stop(t+dur);nodes.push(s)}}function sound(t,type,pitch,duration){if(type==='flowSwell'||type==='flowSweep'){flowTone(t,type,pitch,duration||.7);return}if(styleNote(t,type,pitch))return;if(!['kick','click','snare','hat'].includes(type)){extra(t,type,pitch);return}let g=ctx.createGain();g.connect(beatOutput);let dur=type==='kick'?.18:type==='snare'?.12:.045;g.gain.setValueAtTime(type==='kick'?.6:type==='snare'?.25:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);let s;if(type==='kick'||type==='click'){s=ctx.createOscillator();s.frequency.setValueAtTime(type==='click'?850:135,t);s.frequency.exponentialRampToValueAtTime(type==='click'?500:42,t+dur);s.connect(g)}else{s=ctx.createBufferSource();s.buffer=noise;let f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=type==='hat'?6500:1100;s.connect(f);f.connect(g)}s.start(t);s.stop(t+dur);nodes.push(s)}$('next').onclick=()=>{stop();generate()};$('level').onchange=()=>{stop();generate()};$('palette').onchange=()=>{stop();generate();try{localStorage.setItem('beat-iq-sound-style',$('palette').value)}catch{}};$('tempo').oninput=()=>{$('bpm').value=$('tempo').value};try{$('level').value='1';const style=localStorage.getItem('beat-iq-sound-style');if(styleProfiles[style]||style==='surprise')$('palette').value=style}catch{}generate();const themes={Red:'#f25c5c',Orange:'#ff9849',Yellow:'#f6d85a',Green:'#49d98a',Blue:'#54a5ff',Indigo:'#828dff',Violet:'#c48aff',Pink:'#ff81b8',Silver:'#bfc7d0',Gold:'#dfb84e','Rose Gold':'#e9a598',Platinum:'#e1e4ed',White:'#ffffff'};const logoHues={Red:-46,Orange:-23,Yellow:10,Green:80,Blue:162,Indigo:190,Violet:230,Pink:280,'Rose Gold':-28};function applyTheme(){let v=$('theme').value;document.documentElement.style.setProperty('--logo-hue',(logoHues[v]??0)+'deg');document.documentElement.style.setProperty('--logo-saturation',({Silver:0,Platinum:0,White:0,'Rose Gold':.48}[v]??1));document.documentElement.style.setProperty('--logo-brightness',({Silver:.93,Platinum:1.08,White:1.24}[v]??1));document.documentElement.style.setProperty('--accent',themes[v]);document.documentElement.style.setProperty('--art-hue',({Gold:0,Red:-45,Orange:-22,Yellow:12,Green:80,Blue:165,Indigo:185,Violet:220,Pink:280,'Rose Gold':-28,Silver:0,Platinum:0,White:0}[v]||0)+'deg');document.documentElement.style.setProperty('--art-sat',['Silver','Platinum','White'].includes(v)?'0':'1');try{localStorage.setItem('beat-iq-theme',v)}catch{}}try{let v=localStorage.getItem('beat-iq-theme');if(themes[v])$('theme').value=v;else if(v==='Purple')$('theme').value='Violet'}catch{}$('theme').onchange=applyTheme;applyTheme();</script><script src="./arena-coach-player-voice.js?v=ai-voicemaker-2"></script><script src="./arena-coach-champion-voice.js?v=ai-voicemaker-2"></script><script src="./arena-coach-champion-numbers.js?v=ai-voicemaker-2"></script><script src="./arena-coach-group-voice.js?v=ai-voicemaker-2"></script><script src="./arena-gallery-save-warning.js?v=ai-voicemaker-2"></script><script>const betaPremiumModesLocked = true;</script><script src="./freestyle.js?v=beta-modes-1"></script><script src="./record-me-mirror.js?v=all-videos-1"></script><script src="./sight-battle.js?v=all-videos-1"></script><script src="./arcade.js?v=membership-1"></script><script src="./landing-music.js?v=2"></script></html>
